@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotkey: HotkeyManager?
     private var cancellables = Set<AnyCancellable>()
     private var onboardingWindow: NSWindow?
+    private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -25,10 +26,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupHotkey()
         observeState()
 
-        // Show onboarding on first launch or if no model is installed yet, so the
-        // user never has to touch a terminal to get going.
+        // Show onboarding only on the very first launch. After the user has been
+        // through it once, we never force it again; they manage models and
+        // permissions from Settings. This avoids the wizard reappearing every
+        // launch if a model was not downloaded.
         let onboarded = UserDefaults.standard.bool(forKey: "didOnboard")
-        if !onboarded || models.installed.isEmpty {
+        if !onboarded {
             showOnboarding()
         } else {
             requestPermissions()
@@ -106,12 +109,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettings() {
-        NSApp.activate(ignoringOtherApps: true)
-        if #available(macOS 14, *) {
-            NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-        } else {
-            NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
+        // Open our own AppKit hosted settings window directly. Relying on the
+        // SwiftUI Settings scene is unreliable from a menu bar (accessory) app, so
+        // we manage the window ourselves, the same way onboarding works.
+        if let window = settingsWindow {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            return
         }
+
+        let root = SettingsView()
+            .environmentObject(settings)
+            .environmentObject(pipeline)
+            .environmentObject(models)
+            .environmentObject(permissions)
+
+        let hosting = NSHostingController(rootView: root)
+        let window = NSWindow(contentViewController: hosting)
+        window.title = "Murmur Settings"
+        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.isReleasedWhenClosed = false
+        window.center()
+        settingsWindow = window
+
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
     // MARK: Onboarding
