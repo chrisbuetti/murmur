@@ -58,6 +58,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsItem.target = self
         menu.addItem(settingsItem)
         menu.addItem(.separator())
+        // Relaunch is handy after granting Accessibility to an ad hoc build.
+        let relaunchItem = NSMenuItem(title: "Relaunch Murmur", action: #selector(relaunch), keyEquivalent: "r")
+        relaunchItem.target = self
+        menu.addItem(relaunchItem)
         // Quit uses our own method so the menu item validates and stays enabled.
         // (Targeting NSApplication.terminate directly at self would disable it,
         // since that selector does not exist on the AppDelegate.)
@@ -68,6 +72,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func quit() {
+        NSApp.terminate(nil)
+    }
+
+    /// Relaunches the app. Useful after granting Accessibility, since ad hoc
+    /// builds may not detect a fresh grant until a restart.
+    @objc func relaunch() {
+        let path = Bundle.main.bundlePath
+        let task = Process()
+        task.launchPath = "/usr/bin/open"
+        task.arguments = ["-n", path]
+        // Give ourselves a beat to exit so the new instance starts cleanly.
+        task.environment = ProcessInfo.processInfo.environment
+        try? task.run()
         NSApp.terminate(nil)
     }
 

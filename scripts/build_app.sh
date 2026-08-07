@@ -61,7 +61,16 @@ echo "==> Ad hoc signing"
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || \
   echo "!! codesign failed (app will still run; permissions may re-prompt)"
 
+# 5. Relaunch. `open` will not relaunch an already running app, which silently
+#    leaves you looking at the old build. So we always quit any running copy
+#    first, then open the fresh one, unless --no-launch was passed.
+if [ "${1:-}" != "--no-launch" ]; then
+  echo "==> Relaunching Murmur"
+  pkill -f "Murmur.app/Contents/MacOS/Murmur" 2>/dev/null && sleep 1 || true
+  open "$APP"
+fi
+
 echo ""
-echo "Built: $APP"
-echo "Launch it with:  open \"$APP\""
-echo "On first launch the onboarding wizard will appear."
+echo "Built and launched: $APP"
+echo "Find the microphone icon in your menu bar."
+echo "Pass --no-launch to build without launching."
