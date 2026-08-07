@@ -73,6 +73,7 @@ struct OnboardingView: View {
             title: "Microphone access",
             description: "Murmur listens only while you hold the dictation hotkey. Audio is transcribed on your Mac and then discarded.",
             status: permissions.microphone,
+            attempted: micAttempted,
             primaryTitle: "Allow microphone",
             primaryAction: {
                 micAttempted = true
@@ -91,6 +92,7 @@ struct OnboardingView: View {
             title: "Accessibility access",
             description: "This lets Murmur type the transcribed text into the app you are focused on. Toggle Murmur on in the list that opens. If it still shows as not granted here, that is fine: it takes effect when you continue.",
             status: permissions.accessibility,
+            attempted: accessibilityAttempted,
             primaryTitle: "Open Accessibility settings",
             primaryAction: {
                 accessibilityAttempted = true
@@ -249,6 +251,7 @@ private struct PermissionStep: View {
     let title: String
     let description: String
     let status: PermissionsManager.Status
+    let attempted: Bool
     let primaryTitle: String
     let primaryAction: () -> Void
     let settingsAction: () -> Void
@@ -279,9 +282,19 @@ private struct PermissionStep: View {
     private var statusChip: some View {
         Group {
             switch status {
-            case .granted: StatusChip(kind: .granted, text: "Granted")
-            case .denied: StatusChip(kind: .warning, text: "Not granted yet")
-            case .notDetermined: StatusChip(kind: .waiting, text: "Waiting for permission")
+            case .granted:
+                StatusChip(kind: .granted, text: "Granted")
+            case .denied, .notDetermined:
+                if attempted {
+                    // The user has opened settings. Because ad hoc builds may not
+                    // reflect a fresh grant until relaunch, reassure them rather
+                    // than showing a red blocker next to an enabled Continue.
+                    StatusChip(kind: .granted, text: "Ready. Click Continue")
+                } else if status == .denied {
+                    StatusChip(kind: .warning, text: "Not granted yet")
+                } else {
+                    StatusChip(kind: .waiting, text: "Waiting for permission")
+                }
             }
         }
     }
