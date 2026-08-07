@@ -110,7 +110,36 @@ private struct Hint: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(Theme.Font.body(12)).foregroundStyle(Theme.Palette.inkMuted)
+        Text(text)
+            .font(Theme.Font.body(12))
+            .foregroundStyle(Theme.Palette.inkMuted)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// A toggle with an explicit text label on the left and the switch on the right.
+// Rendering the label as its own Text (rather than inside Toggle's label closure)
+// avoids a macOS quirk where custom styled toggle labels can render invisible
+// outside of a Form.
+private struct LabeledToggle: View {
+    let label: String
+    @Binding var isOn: Bool
+    init(_ label: String, isOn: Binding<Bool>) {
+        self.label = label
+        self._isOn = isOn
+    }
+    var body: some View {
+        HStack {
+            Text(label)
+                .font(Theme.Font.body(13))
+                .foregroundStyle(Theme.Palette.ink)
+            Spacer()
+            Toggle("", isOn: $isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .tint(Theme.Palette.indigo)
+        }
     }
 }
 
@@ -123,24 +152,29 @@ private struct GeneralTab: View {
         VStack(spacing: Theme.Space.xl) {
             SettingsSection(title: "Push to talk key") {
                 HStack {
-                    Text("Hold this key to dictate").font(Theme.Font.body(13))
+                    Text("Hold this key to dictate")
+                        .font(Theme.Font.body(13))
+                        .foregroundStyle(Theme.Palette.ink)
                     Spacer()
                     Picker("", selection: $settings.pushToTalkKey) {
                         ForEach(PushToTalkKey.allCases) { Text($0.label).tag($0) }
-                    }.labelsHidden().frame(width: 190)
+                    }
+                    .labelsHidden()
+                    .frame(width: 190)
+                    .fixedSize()
                 }
                 Hint("Hold the key, speak, then release. Murmur transcribes what you said and types it into the app you are using. Modifier keys work best because they rarely clash with normal typing.")
             }
             SettingsSection(title: "Feedback") {
-                Toggle(isOn: $settings.alwaysShowIndicator) {
-                    Text("Always show the on screen indicator").font(Theme.Font.body(13))
-                }
-                .tint(Theme.Palette.indigo)
+                LabeledToggle(
+                    "Always show the on screen indicator",
+                    isOn: $settings.alwaysShowIndicator
+                )
                 Hint("Keeps a small pill near the bottom of the screen so you always know Murmur is ready. It comes alive with a waveform while you dictate. Turn off to only show it while recording.")
-                Toggle(isOn: $settings.playSounds) {
-                    Text("Play start and stop sounds").font(Theme.Font.body(13))
-                }
-                .tint(Theme.Palette.indigo)
+                LabeledToggle(
+                    "Play start and stop sounds",
+                    isOn: $settings.playSounds
+                )
             }
             SettingsSection(title: "Permissions") {
                 Hint("Murmur needs Microphone and Accessibility access. Grant both in System Settings, Privacy and Security.")
