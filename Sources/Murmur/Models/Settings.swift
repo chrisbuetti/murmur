@@ -119,7 +119,10 @@ final class AppSettings: ObservableObject {
         cloudProvider = d.string(forKey: "cloudProvider") ?? "openai"
         vocabulary = (d.array(forKey: "vocabulary") as? [String]) ?? []
         playSounds = d.object(forKey: "playSounds") as? Bool ?? true
-        alwaysShowIndicator = d.object(forKey: "alwaysShowIndicator") as? Bool ?? true
+        // Default off: the pill only appears while recording or transcribing, so
+        // it is not sitting on screen when idle. Users who want an always visible
+        // ready indicator can turn it on in Settings.
+        alwaysShowIndicator = d.object(forKey: "alwaysShowIndicator") as? Bool ?? false
         if let data = d.data(forKey: "snippets"),
            let decoded = try? JSONDecoder().decode([Snippet].self, from: data) {
             snippets = decoded
