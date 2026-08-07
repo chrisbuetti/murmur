@@ -20,6 +20,8 @@ struct OnboardingView: View {
 
     @State private var step = 0
     @State private var pickedModel: WhisperModel = .small
+    @State private var micAttempted = false
+    @State private var accessibilityAttempted = false
 
     private let lastStep = 4
 
@@ -75,8 +77,14 @@ struct OnboardingView: View {
             description: "Murmur listens only while you hold the dictation hotkey. Audio is transcribed on your Mac and then discarded.",
             status: permissions.microphone,
             primaryTitle: "Allow microphone",
-            primaryAction: { permissions.requestMicrophone() },
-            settingsAction: { permissions.openMicrophoneSettings() }
+            primaryAction: {
+                micAttempted = true
+                permissions.requestMicrophone()
+            },
+            settingsAction: {
+                micAttempted = true
+                permissions.openMicrophoneSettings()
+            }
         )
     }
 
@@ -84,11 +92,17 @@ struct OnboardingView: View {
         PermissionStep(
             icon: "keyboard",
             title: "Accessibility access",
-            description: "This lets Murmur type the transcribed text into the app you are focused on. Toggle Murmur on in the list that opens, then come back here.",
+            description: "This lets Murmur type the transcribed text into the app you are focused on. Toggle Murmur on in the list that opens. If it still shows as not granted here, that is fine: it takes effect when you continue. You can move on.",
             status: permissions.accessibility,
             primaryTitle: "Open Accessibility settings",
-            primaryAction: { permissions.requestAccessibility() },
-            settingsAction: { permissions.openAccessibilitySettings() }
+            primaryAction: {
+                accessibilityAttempted = true
+                permissions.requestAccessibility()
+            },
+            settingsAction: {
+                accessibilityAttempted = true
+                permissions.openAccessibilitySettings()
+            }
         )
     }
 
@@ -166,11 +180,14 @@ struct OnboardingView: View {
         }
     }
 
-    // Gate progress on the requirement for each step.
+    // Gate progress on the requirement for each step. Permission steps can also
+    // advance once the user has opened System Settings to grant them, because a
+    // freshly granted accessibility permission is not always reflected in the
+    // running process until the next launch. We do not want to trap the user.
     private var canAdvance: Bool {
         switch step {
-        case 1: return permissions.microphone == .granted
-        case 2: return permissions.accessibility == .granted
+        case 1: return permissions.microphone == .granted || micAttempted
+        case 2: return permissions.accessibility == .granted || accessibilityAttempted
         case 3: return models.isInstalled(pickedModel)
         default: return true
         }
