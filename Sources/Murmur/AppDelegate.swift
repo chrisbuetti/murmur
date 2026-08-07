@@ -21,7 +21,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hudController: HUDController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
+        // .regular shows Murmur in the Dock and app switcher.
+        NSApp.setActivationPolicy(.regular)
+        // Set the Dock icon from the bundled .icns so the real artwork shows even
+        // if the macOS icon cache has not refreshed for this ad hoc build.
+        if let iconURL = Bundle.main.url(forResource: "Murmur", withExtension: "icns"),
+           let image = NSImage(contentsOf: iconURL) {
+            NSApp.applicationIconImage = image
+        }
 
         setupStatusItem()
         setupHotkey()
@@ -38,6 +45,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             requestPermissions()
         }
+    }
+
+    // Clicking the Dock icon (with no windows open) opens Settings, so the Dock
+    // icon feels useful like a normal app rather than doing nothing.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            openSettings()
+        }
+        return true
+    }
+
+    // Keep Murmur running when its windows are closed; it lives in the menu bar
+    // and Dock, so closing Settings should not quit the app.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
     }
 
     private func setupStatusItem() {
@@ -92,8 +114,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AudioRecorder.requestPermission { granted in
             if !granted { NSLog("Murmur: microphone permission denied") }
         }
-        if !HotkeyManager.hasAccessibilityPermission(prompt: true) {
-            NSLog("Murmur: accessibility permission needed to type into apps")
+        // Check silently. Never pass prompt: true here, or macOS shows the
+        // accessibility dialog on every launch, even when it is already granted
+        // (ad hoc builds cannot always confirm their own grant). The prompt only
+        // belongs in onboarding when the user explicitly asks to grant it.
+        if !HotkeyManager.hasAccessibilityPermission(prompt: false) {
+            NSLog("Murmur: accessibility not detected (may still work; ad hoc builds under report)")
         }
     }
 

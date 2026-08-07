@@ -19,9 +19,10 @@
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
 
-    <!-- Menu bar only: no dock icon. -->
+    <!-- Shows in the Dock like a normal app. The activation policy is also set to
+         .regular at launch. Murmur additionally keeps a menu bar icon. -->
     <key>LSUIElement</key>
-    <true/>
+    <false/>
 
     <!-- Permission usage strings shown in the system prompts. -->
     <key>NSMicrophoneUsageDescription</key>
