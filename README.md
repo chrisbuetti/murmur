@@ -159,7 +159,19 @@ murmur-engine               # starts the sidecar on 127.0.0.1:8756
 
 Then in Murmur: **Settings > Engine > Python sidecar (faster-whisper)**. If the sidecar is not running, Murmur automatically falls back to the native engine so you are never stuck.
 
+### Uninstall
+
+To remove Murmur completely (app, settings, downloaded models, permission grants, and caches):
+
+```bash
+./scripts/uninstall.sh          # asks for confirmation
+./scripts/uninstall.sh --yes    # skip the prompt
+```
+
+This is also the clean way to reset before a fresh reinstall. After it runs, if a stale "Murmur" row remains in System Settings, Privacy and Security, Accessibility or Microphone, select it and click the minus button.
+
 ## Configuration
+
 
 Everything lives in the menu bar Settings window:
 
