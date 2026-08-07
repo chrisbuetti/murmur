@@ -61,12 +61,22 @@ else
   echo "!! whisper-cli not found. Run ./scripts/setup.sh first for native transcription."
 fi
 
-# 4. Ad hoc code signature so macOS gives the app a stable identity. Real releases
-#    should sign with a Developer ID and notarize; ad hoc is enough to launch and
-#    to hold permissions locally.
-echo "==> Ad hoc signing"
-codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || \
-  echo "!! codesign failed (app will still run; permissions may re-prompt)"
+# 4. Code signature. Prefer a stable self signed identity ("Murmur Self Signed",
+#    created by scripts/make_signing_cert.sh) so the app's identity stays constant
+#    across rebuilds and macOS Accessibility / Microphone grants persist. Fall
+#    back to ad hoc if that identity is not installed.
+SIGN_ID="Murmur Self Signed"
+if security find-identity -v -p codesigning 2>/dev/null | grep -q "$SIGN_ID"; then
+  echo "==> Signing with '$SIGN_ID' (stable identity, grants persist)"
+  codesign --force --deep --options runtime --sign "$SIGN_ID" "$APP" >/dev/null 2>&1 \
+    && echo "   signed" \
+    || echo "!! signing with '$SIGN_ID' failed; falling back to ad hoc" \
+    && codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
+else
+  echo "==> Ad hoc signing (run scripts/make_signing_cert.sh once so grants persist)"
+  codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || \
+    echo "!! codesign failed (app will still run; permissions may re-prompt)"
+fi
 
 # 5. Relaunch. `open` will not relaunch an already running app, which silently
 #    leaves you looking at the old build. So we always quit any running copy
