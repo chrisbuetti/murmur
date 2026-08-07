@@ -143,9 +143,10 @@ private struct LabeledToggle: View {
     }
 }
 
-// A dropdown for choosing the push to talk key. Built on Menu (not Picker) because
-// a plain Picker renders blank outside of a Form on macOS. The button shows the
-// current selection and its own chevron, so it always displays a value.
+// A dropdown for choosing the push to talk key. Built on Menu (not Picker) so it
+// renders reliably outside of a Form. Uses the default menu style and an explicit
+// width, because .borderlessButton style plus fixedSize rendered blank on some
+// macOS versions.
 private struct KeyDropdown: View {
     @Binding var selection: PushToTalkKey
 
@@ -167,12 +168,15 @@ private struct KeyDropdown: View {
                 Text(selection.label)
                     .font(Theme.Font.body(13))
                     .foregroundStyle(Theme.Palette.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(Theme.Palette.inkMuted)
             }
             .padding(.horizontal, Theme.Space.md)
             .padding(.vertical, 6)
+            .frame(width: 190)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
                     .fill(Theme.Palette.card)
@@ -182,8 +186,9 @@ private struct KeyDropdown: View {
                     )
             )
         }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .frame(width: 190)
     }
 }
 
