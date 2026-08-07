@@ -191,6 +191,7 @@ private struct KeyDropdown: View {
 
 private struct GeneralTab: View {
     @EnvironmentObject var settings: AppSettings
+    @State private var testText = ""
 
     var body: some View {
         VStack(spacing: Theme.Space.xl) {
@@ -203,6 +204,35 @@ private struct GeneralTab: View {
                     KeyDropdown(selection: $settings.pushToTalkKey)
                 }
                 Hint("Hold the key, speak, then release. Murmur transcribes what you said and types it into the app you are using. Modifier keys work best because they rarely clash with normal typing.")
+            }
+            SettingsSection(title: "Try it") {
+                Hint("Click into the box below, hold your push to talk key, say something, then release. Your words should appear here.")
+                TextEditor(text: $testText)
+                    .font(Theme.Font.body(13))
+                    .frame(height: 70)
+                    .padding(6)
+                    .background(
+                        RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                            .fill(Theme.Palette.card)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                                    .strokeBorder(Theme.Palette.hairline)
+                            )
+                    )
+                HStack {
+                    if testText.isEmpty {
+                        Text("Nothing yet. Try dictating.")
+                            .font(Theme.Font.body(11))
+                            .foregroundStyle(Theme.Palette.inkFaint)
+                    } else {
+                        Text("\(testText.count) characters")
+                            .font(Theme.Font.body(11))
+                            .foregroundStyle(Theme.Palette.inkFaint)
+                    }
+                    Spacer()
+                    Button("Clear") { testText = "" }
+                        .buttonStyle(SecondaryButtonStyle())
+                }
             }
             SettingsSection(title: "Feedback") {
                 LabeledToggle(
