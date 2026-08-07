@@ -23,7 +23,7 @@ final class DictationPipeline: ObservableObject {
     @Published var lastTranscript: String = ""
 
     private let recorder = AudioRecorder()
-    private let settings: Settings
+    private let settings: AppSettings
 
     // Engine selection: native whisper.cpp vs the optional Python sidecar.
     // Stored in UserDefaults so Settings can toggle it.
@@ -31,7 +31,7 @@ final class DictationPipeline: ObservableObject {
         UserDefaults.standard.bool(forKey: "usesPythonEngine")
     }
 
-    init(settings: Settings) {
+    init(settings: AppSettings) {
         self.settings = settings
     }
 

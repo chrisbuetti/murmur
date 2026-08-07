@@ -58,7 +58,7 @@ struct Snippet: Codable, Identifiable, Equatable {
     var expansion: String // what it expands into
 }
 
-final class Settings: ObservableObject {
+final class AppSettings: ObservableObject {
     @Published var hotkeyKeyCode: UInt16 { didSet { save() } }
     @Published var hotkeyIsModifierOnly: Bool { didSet { save() } }
     @Published var model: WhisperModel { didSet { save() } }

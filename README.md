@@ -127,15 +127,26 @@ You can add, switch, or remove models any time later from **Settings > Engine > 
 git clone https://github.com/chrisbuetti/murmur.git
 cd murmur
 
-# Builds the whisper.cpp transcription binary and installs it into Resources.
-# This does NOT download models; the app does that itself in the UI.
+# 1. Build the whisper.cpp transcription binary (needs cmake: brew install cmake).
+#    This does NOT download models; the app does that itself in the UI.
 ./scripts/setup.sh
 
-# Build the app
-swift build                 # or open the project in Xcode
+# 2. Build a real, double clickable Murmur.app bundle.
+./scripts/build_app.sh          # outputs build/Murmur.app
+
+# 3. Launch it. On first run the onboarding wizard appears.
+open build/Murmur.app
 ```
 
-On first launch the onboarding wizard handles permissions and downloads your first model. Models are stored in `~/Library/Application Support/Murmur/models`.
+Double clicking `build/Murmur.app` (or opening it as above) launches the app, shows the menu bar icon, and pops up the first run wizard that grants permissions and downloads a model. Models are stored in `~/Library/Application Support/Murmur/models`.
+
+To make a shareable disk image for other people:
+
+```bash
+./scripts/make_dmg.sh           # outputs build/Murmur.dmg
+```
+
+> **Note on `swift build`:** running `swift build` on its own only produces a bare executable under `.build/`. That is fine as a quick compile check, but it does not reliably show the onboarding UI and cannot hold Microphone or Accessibility permissions, because macOS ties those to a real app bundle identity. Always use `./scripts/build_app.sh` to get a working app.
 
 ### Optional Python engine
 

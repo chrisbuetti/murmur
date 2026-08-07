@@ -14,7 +14,7 @@ import SwiftUI
 struct OnboardingView: View {
     @EnvironmentObject var permissions: PermissionsManager
     @EnvironmentObject var models: ModelManager
-    @EnvironmentObject var settings: Settings
+    @EnvironmentObject var settings: AppSettings
 
     var onFinish: () -> Void
 

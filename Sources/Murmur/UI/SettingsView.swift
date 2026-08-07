@@ -4,7 +4,7 @@ import SwiftUI
 // Cleanup, Vocabulary, Snippets. Binds directly to the shared Settings object.
 
 struct SettingsView: View {
-    @EnvironmentObject var settings: Settings
+    @EnvironmentObject var settings: AppSettings
 
     var body: some View {
         TabView {
@@ -22,7 +22,7 @@ struct SettingsView: View {
 // MARK: General
 
 private struct GeneralTab: View {
-    @EnvironmentObject var settings: Settings
+    @EnvironmentObject var settings: AppSettings
 
     var body: some View {
         Form {
@@ -53,7 +53,7 @@ private struct GeneralTab: View {
 // MARK: Engine
 
 private struct EngineTab: View {
-    @EnvironmentObject var settings: Settings
+    @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var models: ModelManager
     @AppStorage("usesPythonEngine") private var usesPythonEngine = false
 
@@ -148,7 +148,7 @@ private struct ModelRow: View {
 // MARK: Cleanup
 
 private struct CleanupTab: View {
-    @EnvironmentObject var settings: Settings
+    @EnvironmentObject var settings: AppSettings
     @State private var apiKey: String = ""
 
     var body: some View {
@@ -191,7 +191,7 @@ private struct CleanupTab: View {
 // MARK: Vocabulary
 
 private struct VocabularyTab: View {
-    @EnvironmentObject var settings: Settings
+    @EnvironmentObject var settings: AppSettings
     @State private var newWord = ""
 
     var body: some View {
@@ -221,7 +221,7 @@ private struct VocabularyTab: View {
 // MARK: Snippets
 
 private struct SnippetsTab: View {
-    @EnvironmentObject var settings: Settings
+    @EnvironmentObject var settings: AppSettings
     @State private var trigger = ""
     @State private var expansion = ""
 

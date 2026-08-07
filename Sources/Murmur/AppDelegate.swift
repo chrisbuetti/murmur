@@ -6,8 +6,9 @@ import Combine
 // Wires everything together and manages the menu bar item. As an accessory app
 // (LSUIElement), Murmur has no dock icon and lives entirely in the menu bar.
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let settings = Settings()
+    let settings = AppSettings()
     let permissions = PermissionsManager()
     let models = ModelManager()
     lazy var pipeline = DictationPipeline(settings: settings)
