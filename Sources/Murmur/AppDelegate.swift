@@ -151,14 +151,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // then start it. Gives up after a couple of minutes.
     private func startTapRetryLoop() {
         var attempts = 0
-        Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] timer in
-            guard let self else { timer.invalidate(); return }
-            attempts += 1
-            if self.hotkey?.start() == true {
-                NSLog("Murmur: hotkey tap started after Accessibility grant")
-                timer.invalidate()
-            } else if attempts > 60 {
-                timer.invalidate()
+        Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { timer in
+            MainActor.assumeIsolated {
+                attempts += 1
+                if self.hotkey?.start() == true {
+                    NSLog("Murmur: hotkey tap started after Accessibility grant")
+                    timer.invalidate()
+                } else if attempts > 60 {
+                    timer.invalidate()
+                }
             }
         }
     }
