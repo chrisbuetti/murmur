@@ -68,10 +68,14 @@ fi
 SIGN_ID="Murmur Self Signed"
 if security find-identity -v -p codesigning 2>/dev/null | grep -q "$SIGN_ID"; then
   echo "==> Signing with '$SIGN_ID' (stable identity, grants persist)"
-  codesign --force --deep --options runtime --sign "$SIGN_ID" "$APP" >/dev/null 2>&1 \
-    && echo "   signed" \
-    || echo "!! signing with '$SIGN_ID' failed; falling back to ad hoc" \
-    && codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
+  if codesign --force --deep --sign "$SIGN_ID" "$APP" 2>/tmp/murmur_codesign.log; then
+    echo "   signed"
+  else
+    echo "!! signing with '$SIGN_ID' failed:"
+    cat /tmp/murmur_codesign.log
+    echo "   falling back to ad hoc"
+    codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
+  fi
 else
   echo "==> Ad hoc signing (run scripts/make_signing_cert.sh once so grants persist)"
   codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || \
