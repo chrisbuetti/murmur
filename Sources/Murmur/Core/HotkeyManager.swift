@@ -28,7 +28,10 @@ final class HotkeyManager {
         isDown = false
     }
 
-    func start() {
+    /// Starts the global key tap. Returns false if the tap could not be created,
+    /// which almost always means Accessibility permission is missing.
+    @discardableResult
+    func start() -> Bool {
         let mask = (1 << CGEventType.flagsChanged.rawValue)
 
         let callback: CGEventTapCallBack = { _, type, event, refcon in
@@ -49,11 +52,12 @@ final class HotkeyManager {
 
         guard let eventTap else {
             NSLog("Murmur: failed to create event tap. Accessibility permission missing?")
-            return
+            return false
         }
         runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
         CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
         CGEvent.tapEnable(tap: eventTap, enable: true)
+        return true
     }
 
     private func handle(type: CGEventType, event: CGEvent) {

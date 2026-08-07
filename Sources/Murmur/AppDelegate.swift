@@ -127,8 +127,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let hk = HotkeyManager(key: settings.pushToTalkKey)
         hk.onKeyDown = { [weak self] in self?.pipeline.begin() }
         hk.onKeyUp = { [weak self] in self?.pipeline.end() }
-        hk.start()
+        let ok = hk.start()
         hotkey = hk
+
+        // If the event tap could not be created, Accessibility is not granted to
+        // this build. Prompt for it, then keep retrying to start the tap once the
+        // user grants it, so dictation starts working without a relaunch.
+        if !ok {
+            NSLog("Murmur: hotkey tap failed, requesting Accessibility")
+            permissions.requestAccessibility()
+            startTapRetryLoop()
+        }
 
         // Keep the hotkey in sync if the user rebinds it.
         settings.$pushToTalkKey
@@ -136,6 +145,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.hotkey?.update(key: key)
             }
             .store(in: &cancellables)
+    }
+
+    // Poll until the event tap can be created (i.e. Accessibility is granted),
+    // then start it. Gives up after a couple of minutes.
+    private func startTapRetryLoop() {
+        var attempts = 0
+        Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            attempts += 1
+            if self.hotkey?.start() == true {
+                NSLog("Murmur: hotkey tap started after Accessibility grant")
+                timer.invalidate()
+            } else if attempts > 60 {
+                timer.invalidate()
+            }
+        }
     }
 
     private func observeState() {
