@@ -54,11 +54,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         status.tag = 1
         menu.addItem(status)
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Settings...", action: #selector(openSettings), keyEquivalent: ","))
+        let settingsItem = NSMenuItem(title: "Settings...", action: #selector(openSettings), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit Murmur", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
-        for item in menu.items { item.target = self }
+        // Quit uses our own method so the menu item validates and stays enabled.
+        // (Targeting NSApplication.terminate directly at self would disable it,
+        // since that selector does not exist on the AppDelegate.)
+        let quitItem = NSMenuItem(title: "Quit Murmur", action: #selector(quit), keyEquivalent: "q")
+        quitItem.target = self
+        menu.addItem(quitItem)
         return menu
+    }
+
+    @objc private func quit() {
+        NSApp.terminate(nil)
     }
 
     private func requestPermissions() {
