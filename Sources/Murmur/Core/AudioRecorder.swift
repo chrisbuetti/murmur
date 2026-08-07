@@ -62,6 +62,10 @@ final class AudioRecorder {
 
         converter = AVAudioConverter(from: inputFormat, to: targetFormat)
 
+        // Defensively remove any existing tap before installing. Installing a tap
+        // when one already exists (e.g. after a prior incomplete stop) throws.
+        input.removeTap(onBus: 0)
+
         // Pass nil so the tap uses the input node's native format. This is more
         // robust than forcing a format the node may not support.
         input.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, _ in
@@ -81,9 +85,9 @@ final class AudioRecorder {
     /// Stops recording and returns the captured 16 kHz mono samples.
     func stop() -> [Float] {
         guard isRecording else { return samples }
+        isRecording = false
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
-        isRecording = false
         return samples
     }
 
