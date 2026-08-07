@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <!-- Menu bar template glyph: an outlined microphone with an "M" inside, all as
+       black strokes on transparency. Template images are single color; macOS
+       tints them for light and dark menu bars. -->
+  <g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Mic capsule (outlined) -->
+    <rect x="25" y="9" width="22" height="38" rx="11" stroke-width="4.5"/>
+    <!-- The M inside the capsule -->
+    <path d="M31 37 V21 L36 29 L41 21 V37" stroke-width="3.2"/>
+    <!-- Cradle arc -->
+    <path d="M18 33 a 18 18 0 0 0 36 0" stroke-width="5"/>
+    <!-- Stem -->
+    <path d="M36 51 V60" stroke-width="5"/>
+    <!-- Base -->
+    <path d="M27 62 H45" stroke-width="5"/>
+  </g>
+</svg>

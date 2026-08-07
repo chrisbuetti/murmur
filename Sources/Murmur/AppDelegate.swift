@@ -64,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Murmur")
+        item.button?.image = Self.menuBarIcon()
         item.button?.image?.isTemplate = true
         item.menu = buildMenu()
         statusItem = item
@@ -147,18 +147,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func reflect(_ state: PipelineState) {
         guard let button = statusItem?.button else { return }
-        let (symbol, label): (String, String)
+        let label: String
         switch state {
-        case .idle: (symbol, label) = ("mic", "idle")
-        case .recording: (symbol, label) = ("mic.fill", "recording")
-        case .transcribing: (symbol, label) = ("waveform", "transcribing")
-        case .error(let m): (symbol, label) = ("exclamationmark.triangle", "error: \(m)")
+        case .idle:
+            button.image = Self.menuBarIcon()
+            label = "idle"
+        case .recording:
+            button.image = NSImage(systemSymbolName: "mic.fill", accessibilityDescription: "Murmur")
+            label = "recording"
+        case .transcribing:
+            button.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Murmur")
+            label = "transcribing"
+        case .error(let m):
+            button.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: "Murmur")
+            label = "error: \(m)"
         }
-        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Murmur")
         button.image?.isTemplate = true
         if let statusMenuItem = statusItem?.menu?.item(withTag: 1) {
             statusMenuItem.title = "Murmur: \(label)"
         }
+    }
+
+    /// Loads the custom mic + M menu bar glyph from the bundle, falling back to an
+    /// SF Symbol mic if it is missing.
+    private static func menuBarIcon() -> NSImage? {
+        if let url = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "png"),
+           let image = NSImage(contentsOf: url) {
+            image.isTemplate = true
+            image.size = NSSize(width: 18, height: 18)
+            return image
+        }
+        return NSImage(systemSymbolName: "mic", accessibilityDescription: "Murmur")
     }
 
     @objc private func openSettings() {

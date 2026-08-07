@@ -44,6 +44,13 @@ if [ -f "$ROOT/Resources/icon/Murmur.icns" ]; then
   echo "==> Bundled app icon"
 fi
 
+# 2c. Menu bar glyph (mic + M template image)
+if [ -f "$ROOT/Resources/icon/MenuBarIcon.png" ]; then
+  cp "$ROOT/Resources/icon/MenuBarIcon.png" "$RES/MenuBarIcon.png"
+  [ -f "$ROOT/Resources/icon/MenuBarIcon@2x.png" ] && cp "$ROOT/Resources/icon/MenuBarIcon@2x.png" "$RES/MenuBarIcon@2x.png"
+  echo "==> Bundled menu bar icon"
+fi
+
 # 3. whisper-cli transcription binary (built by scripts/setup.sh). Optional: the
 #    app still launches without it, but native transcription needs it.
 if [ -f "$ROOT/Resources/whisper-cli" ]; then
