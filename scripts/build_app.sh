@@ -38,6 +38,12 @@ chmod +x "$MACOS/Murmur"
 #    Microphone / Accessibility usage strings the permission prompts show).
 cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
 
+# 2b. App icon
+if [ -f "$ROOT/Resources/icon/Murmur.icns" ]; then
+  cp "$ROOT/Resources/icon/Murmur.icns" "$RES/Murmur.icns"
+  echo "==> Bundled app icon"
+fi
+
 # 3. whisper-cli transcription binary (built by scripts/setup.sh). Optional: the
 #    app still launches without it, but native transcription needs it.
 if [ -f "$ROOT/Resources/whisper-cli" ]; then

@@ -1,15 +1,9 @@
 import SwiftUI
 
-// First launch onboarding. A simple stepped wizard so a non technical user goes
-// from "just installed" to "ready to dictate" without ever opening a terminal:
-//   1. Welcome
-//   2. Grant microphone
-//   3. Grant accessibility
-//   4. Choose and download a Whisper model (with progress)
-//   5. Done
-//
-// The window polls permission status so checkmarks update live while the user is
-// in System Settings.
+// First launch onboarding, redesigned to match the Murmur spec: a soft, airy
+// wizard with the dusty indigo accent, rounded type, badge status chips, and a
+// gated primary button. Five steps: welcome, microphone, accessibility, model
+// download, done.
 
 struct OnboardingView: View {
     @EnvironmentObject var permissions: PermissionsManager
@@ -29,13 +23,15 @@ struct OnboardingView: View {
         VStack(spacing: 0) {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(32)
+                .padding(Theme.Space.xxl)
 
-            Divider()
             footer
-                .padding(16)
+                .padding(Theme.Space.lg)
+                .background(Theme.Palette.surface)
+                .overlay(Rectangle().fill(Theme.Palette.hairline).frame(height: 1), alignment: .top)
         }
         .frame(width: 560, height: 460)
+        .background(Theme.Palette.surfaceRaised)
         .onAppear { permissions.startPolling() }
         .onDisappear { permissions.stopPolling() }
     }
@@ -54,20 +50,21 @@ struct OnboardingView: View {
     }
 
     private var welcome: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "mic.circle.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(.tint)
+        VStack(spacing: Theme.Space.lg) {
+            IconBadge(system: "mic.fill", size: 84)
             Text("Welcome to Murmur")
-                .font(.largeTitle.bold())
+                .font(Theme.Font.display(28))
+                .foregroundStyle(Theme.Palette.ink)
             Text("Free, local voice to text. Hold a key, talk, and your words appear in whatever app you are using. Everything runs on your Mac.")
+                .font(Theme.Font.body(14))
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.Palette.inkMuted)
                 .frame(maxWidth: 400)
             Text("Let us get you set up. It takes about a minute.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .font(Theme.Font.body(13))
+                .foregroundStyle(Theme.Palette.inkFaint)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var microphoneStep: some View {
@@ -92,7 +89,7 @@ struct OnboardingView: View {
         PermissionStep(
             icon: "keyboard",
             title: "Accessibility access",
-            description: "This lets Murmur type the transcribed text into the app you are focused on. Toggle Murmur on in the list that opens. If it still shows as not granted here, that is fine: it takes effect when you continue. You can move on.",
+            description: "This lets Murmur type the transcribed text into the app you are focused on. Toggle Murmur on in the list that opens. If it still shows as not granted here, that is fine: it takes effect when you continue.",
             status: permissions.accessibility,
             primaryTitle: "Open Accessibility settings",
             primaryAction: {
@@ -107,52 +104,86 @@ struct OnboardingView: View {
     }
 
     private var modelStep: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Label("Choose a transcription model", systemImage: "cpu")
-                .font(.title2.bold())
-            Text("Bigger models are more accurate but slower and larger. Small is a good starting point. You can add or change models later in Settings.")
-                .foregroundStyle(.secondary)
-
-            Picker("Model", selection: $pickedModel) {
-                ForEach(WhisperModel.allCases) { Text($0.label).tag($0) }
-            }
-            .pickerStyle(.radioGroup)
-
-            let state = models.downloads[pickedModel]
-            if models.isInstalled(pickedModel) {
-                Label("Installed and ready", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-            } else if let state, state.isDownloading {
-                VStack(alignment: .leading, spacing: 6) {
-                    ProgressView(value: state.progress)
-                    Text("Downloading… \(Int(state.progress * 100))%")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            } else {
-                Button("Download \(pickedModel.rawValue)") {
-                    models.download(pickedModel)
-                }
-                .buttonStyle(.borderedProminent)
-                if let err = state?.error {
-                    Text(err).font(.caption).foregroundStyle(.red)
+        VStack(alignment: .leading, spacing: Theme.Space.lg) {
+            HStack(spacing: Theme.Space.md) {
+                IconBadge(system: "cpu", size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Choose a transcription model")
+                        .font(Theme.Font.title(18))
+                        .foregroundStyle(Theme.Palette.ink)
+                    Text("Small is a good starting point. You can change it later in Settings.")
+                        .font(Theme.Font.body(12))
+                        .foregroundStyle(Theme.Palette.inkMuted)
                 }
             }
+
+            VStack(spacing: 0) {
+                ForEach(Array(WhisperModel.allCases.enumerated()), id: \.element) { idx, model in
+                    ModelPickRow(model: model, selected: pickedModel == model) {
+                        pickedModel = model
+                    }
+                    if idx < WhisperModel.allCases.count - 1 {
+                        Divider().overlay(Theme.Palette.hairlineSoft)
+                    }
+                }
+            }
+            .background(Theme.Palette.card)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous))
+
+            downloadArea
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var doneStep: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "checkmark.seal.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(.green)
-            Text("You are ready")
-                .font(.largeTitle.bold())
-            Text("Hold the right Option key, speak, then release. Your words will be typed into whatever app you are using. Find Murmur in your menu bar to change settings any time.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: 420)
+    @ViewBuilder
+    private var downloadArea: some View {
+        let state = models.downloads[pickedModel]
+        if models.isInstalled(pickedModel) {
+            StatusChip(kind: .granted, text: "Installed and ready")
+        } else if let state, state.isDownloading {
+            VStack(alignment: .leading, spacing: 6) {
+                ProgressView(value: state.progress)
+                    .tint(Theme.Palette.indigo)
+                Text("Downloading… \(Int(state.progress * 100))%")
+                    .font(Theme.Font.body(12))
+                    .foregroundStyle(Theme.Palette.inkMuted)
+            }
+        } else {
+            HStack {
+                PrimaryButton("Download \(pickedModel.rawValue)") {
+                    models.download(pickedModel)
+                }
+                if let err = state?.error {
+                    Text(err).font(Theme.Font.body(11)).foregroundStyle(Theme.Palette.warning)
+                }
+            }
         }
+    }
+
+    private var doneStep: some View {
+        VStack(spacing: Theme.Space.lg) {
+            ZStack {
+                Circle().fill(Theme.Palette.successTint).frame(width: 84, height: 84)
+                Image(systemName: "checkmark")
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .foregroundStyle(Theme.Palette.success)
+            }
+            Text("You are ready")
+                .font(Theme.Font.display(28))
+                .foregroundStyle(Theme.Palette.ink)
+            Text("Hold the right Option key, speak, then release. Your words will be typed into whatever app you are using. Find Murmur in your menu bar to change settings any time.")
+                .font(Theme.Font.body(14))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Theme.Palette.inkMuted)
+                .frame(maxWidth: 420)
+            HStack(spacing: 6) {
+                KeyCap("right ⌥")
+                Text("hold to dictate")
+                    .font(Theme.Font.body(12))
+                    .foregroundStyle(Theme.Palette.inkFaint)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: Footer
@@ -161,14 +192,16 @@ struct OnboardingView: View {
         HStack {
             if step > 0 && step < lastStep {
                 Button("Back") { step -= 1 }
+                    .buttonStyle(.plain)
+                    .font(Theme.Font.label(13))
+                    .foregroundStyle(Theme.Palette.inkMuted)
             }
             Spacer()
             StepDots(current: step, total: lastStep + 1)
             Spacer()
-            Button(primaryLabel) { advance() }
-                .buttonStyle(.borderedProminent)
+            PrimaryButton(primaryLabel) { advance() }
                 .disabled(!canAdvance)
-                .keyboardShortcut(.defaultAction)
+                .opacity(canAdvance ? 1 : 0.5)
         }
     }
 
@@ -180,10 +213,6 @@ struct OnboardingView: View {
         }
     }
 
-    // Gate progress on the requirement for each step. Permission steps can also
-    // advance once the user has opened System Settings to grant them, because a
-    // freshly granted accessibility permission is not always reflected in the
-    // running process until the next launch. We do not want to trap the user.
     private var canAdvance: Bool {
         switch step {
         case 1: return permissions.microphone == .granted || micAttempted
@@ -194,18 +223,27 @@ struct OnboardingView: View {
     }
 
     private func advance() {
-        if step == 3 {
-            settings.model = pickedModel   // remember what they downloaded
-        }
-        if step >= lastStep {
-            onFinish()
-        } else {
-            step += 1
-        }
+        if step == 3 { settings.model = pickedModel }
+        if step >= lastStep { onFinish() } else { step += 1 }
     }
 }
 
-// A reusable permission step with a live status badge.
+// MARK: Reusable pieces
+
+private struct IconBadge: View {
+    let system: String
+    let size: CGFloat
+    var body: some View {
+        ZStack {
+            Circle().fill(Theme.Palette.indigoTint)
+            Image(systemName: system)
+                .font(.system(size: size * 0.42, weight: .semibold))
+                .foregroundStyle(Theme.Palette.indigo)
+        }
+        .frame(width: size, height: size)
+    }
+}
+
 private struct PermissionStep: View {
     let icon: String
     let title: String
@@ -216,34 +254,120 @@ private struct PermissionStep: View {
     let settingsAction: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Label(title, systemImage: icon)
-                .font(.title2.bold())
+        VStack(spacing: Theme.Space.lg) {
+            IconBadge(system: icon, size: 64)
+            Text(title)
+                .font(Theme.Font.title(20))
+                .foregroundStyle(Theme.Palette.ink)
             Text(description)
-                .foregroundStyle(.secondary)
+                .font(Theme.Font.body(13))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Theme.Palette.inkMuted)
+                .frame(maxWidth: 420)
 
-            HStack(spacing: 8) {
-                switch status {
-                case .granted:
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                    Text("Granted").foregroundStyle(.green)
-                case .denied:
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.orange)
-                    Text("Not granted yet")
-                case .notDetermined:
-                    Image(systemName: "circle.dashed")
-                    Text("Waiting for permission")
-                }
-            }
-            .font(.callout)
+            statusChip
 
-            HStack {
-                Button(primaryTitle, action: primaryAction)
-                    .buttonStyle(.borderedProminent)
+            HStack(spacing: Theme.Space.sm) {
+                PrimaryButton(primaryTitle, action: primaryAction)
                 Button("Open System Settings", action: settingsAction)
+                    .buttonStyle(SecondaryButtonStyle())
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var statusChip: some View {
+        Group {
+            switch status {
+            case .granted: StatusChip(kind: .granted, text: "Granted")
+            case .denied: StatusChip(kind: .warning, text: "Not granted yet")
+            case .notDetermined: StatusChip(kind: .waiting, text: "Waiting for permission")
+            }
+        }
+    }
+}
+
+private struct ModelPickRow: View {
+    let model: WhisperModel
+    let selected: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack {
+                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(selected ? Theme.Palette.indigo : Theme.Palette.inkFaint)
+                Text(model.shortName)
+                    .font(Theme.Font.body(13))
+                    .foregroundStyle(Theme.Palette.ink)
+                Spacer()
+                Text(model.sizeHint)
+                    .font(Theme.Font.body(12))
+                    .foregroundStyle(Theme.Palette.inkFaint)
+            }
+            .padding(.horizontal, Theme.Space.md)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+enum ChipKind { case granted, warning, waiting }
+
+struct StatusChip: View {
+    let kind: ChipKind
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
+            Text(text).font(Theme.Font.label(12))
+        }
+        .foregroundStyle(fg)
+        .padding(.horizontal, Theme.Space.md)
+        .padding(.vertical, 6)
+        .background(Capsule().fill(bg))
+    }
+
+    private var symbol: String {
+        switch kind {
+        case .granted: return "checkmark.circle.fill"
+        case .warning: return "exclamationmark.circle.fill"
+        case .waiting: return "circle.dashed"
+        }
+    }
+    private var fg: Color {
+        switch kind {
+        case .granted: return Theme.Palette.success
+        case .warning: return Theme.Palette.warning
+        case .waiting: return Theme.Palette.inkMuted
+        }
+    }
+    private var bg: Color {
+        switch kind {
+        case .granted: return Theme.Palette.successTint
+        case .warning: return Theme.Palette.warningTint
+        case .waiting: return Theme.Palette.card
+        }
+    }
+}
+
+private struct KeyCap: View {
+    let label: String
+    init(_ label: String) { self.label = label }
+    var body: some View {
+        Text(label)
+            .font(Theme.Font.mono(12))
+            .foregroundStyle(Theme.Palette.inkSoft)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Theme.Palette.card)
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.Palette.hairline))
+            )
     }
 }
 
@@ -254,9 +378,53 @@ private struct StepDots: View {
         HStack(spacing: 6) {
             ForEach(0..<total, id: \.self) { i in
                 Circle()
-                    .fill(i == current ? Color.accentColor : Color.secondary.opacity(0.3))
+                    .fill(i == current ? Theme.Palette.indigo : Theme.Palette.hairline)
                     .frame(width: 7, height: 7)
             }
         }
+    }
+}
+
+// MARK: Buttons
+
+struct PrimaryButton: View {
+    let title: String
+    let action: () -> Void
+    init(_ title: String, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(Theme.Font.label(13))
+                .foregroundStyle(.white)
+                .padding(.horizontal, Theme.Space.lg)
+                .padding(.vertical, Theme.Space.sm)
+                .background(
+                    RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                        .fill(Theme.Palette.indigo)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct SecondaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Theme.Font.label(13))
+            .foregroundStyle(Theme.Palette.inkSoft)
+            .padding(.horizontal, Theme.Space.lg)
+            .padding(.vertical, Theme.Space.sm)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                    .fill(Theme.Palette.card)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                            .strokeBorder(Theme.Palette.hairline)
+                    )
+            )
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }

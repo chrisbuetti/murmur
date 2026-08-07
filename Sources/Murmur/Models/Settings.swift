@@ -50,6 +50,39 @@ enum WhisperModel: String, CaseIterable, Codable, Identifiable {
         case .largeV3: return "Large v3 (best, ~3GB)"
         }
     }
+
+    /// Short display name for redesigned rows ("Tiny", "Large v3").
+    var shortName: String {
+        switch self {
+        case .tiny: return "Tiny"
+        case .base: return "Base"
+        case .small: return "Small"
+        case .medium: return "Medium"
+        case .largeV3: return "Large v3"
+        }
+    }
+
+    /// A size and speed hint shown on the right of a row.
+    var sizeHint: String {
+        switch self {
+        case .tiny: return "fastest · ~75 MB"
+        case .base: return "~145 MB"
+        case .small: return "balanced · ~500 MB"
+        case .medium: return "~1.5 GB"
+        case .largeV3: return "best · ~3 GB"
+        }
+    }
+
+    /// Approximate on disk size in MB, for download progress display.
+    var approxMB: Int {
+        switch self {
+        case .tiny: return 75
+        case .base: return 145
+        case .small: return 500
+        case .medium: return 1500
+        case .largeV3: return 3000
+        }
+    }
 }
 
 struct Snippet: Codable, Identifiable, Equatable {

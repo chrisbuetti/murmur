@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cancellables = Set<AnyCancellable>()
     private var onboardingWindow: NSWindow?
     private var settingsWindow: NSWindow?
+    private var hudController: HUDController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -25,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupStatusItem()
         setupHotkey()
         observeState()
+        hudController = HUDController(pipeline: pipeline)
 
         // Show onboarding only on the very first launch. After the user has been
         // through it once, we never force it again; they manage models and

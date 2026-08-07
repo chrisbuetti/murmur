@@ -1,21 +1,116 @@
 import SwiftUI
 
-// The settings window. Tabbed layout matching the feature set: General, Engine,
-// Cleanup, Vocabulary, Snippets. Binds directly to the shared Settings object.
+// Settings window, redesigned to match the Murmur spec: a custom segmented tab
+// bar with a pill selection, grouped cards with hairline dividers, the dusty
+// indigo accent, and rounded type. Five tabs: General, Engine, Cleanup,
+// Vocabulary, Snippets. All functionality preserved.
 
 struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var models: ModelManager
+
+    @State private var tab: SettingsTab = .general
 
     var body: some View {
-        TabView {
-            GeneralTab().tabItem { Label("General", systemImage: "gearshape") }
-            EngineTab().tabItem { Label("Engine", systemImage: "cpu") }
-            CleanupTab().tabItem { Label("Cleanup", systemImage: "wand.and.stars") }
-            VocabularyTab().tabItem { Label("Vocabulary", systemImage: "character.book.closed") }
-            SnippetsTab().tabItem { Label("Snippets", systemImage: "text.badge.plus") }
+        VStack(spacing: 0) {
+            SettingsTabBar(selection: $tab)
+            Divider().overlay(Theme.Palette.hairline)
+            ScrollView {
+                Group {
+                    switch tab {
+                    case .general: GeneralTab()
+                    case .engine: EngineTab()
+                    case .cleanup: CleanupTab()
+                    case .vocabulary: VocabularyTab()
+                    case .snippets: SnippetsTab()
+                    }
+                }
+                .padding(Theme.Space.xl)
+            }
         }
-        .frame(width: 520, height: 420)
-        .padding()
+        .frame(width: 560, height: 460)
+        .background(Theme.Palette.surface)
+    }
+}
+
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case general, engine, cleanup, vocabulary, snippets
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var icon: String {
+        switch self {
+        case .general: return "gearshape"
+        case .engine: return "cpu"
+        case .cleanup: return "wand.and.stars"
+        case .vocabulary: return "character.book.closed"
+        case .snippets: return "text.badge.plus"
+        }
+    }
+}
+
+private struct SettingsTabBar: View {
+    @Binding var selection: SettingsTab
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(SettingsTab.allCases) { t in
+                Button {
+                    selection = t
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: t.icon).font(.system(size: 15, weight: .medium))
+                        Text(t.title).font(Theme.Font.label(11))
+                    }
+                    .foregroundStyle(selection == t ? Theme.Palette.indigo : Theme.Palette.inkMuted)
+                    .padding(.horizontal, Theme.Space.md)
+                    .padding(.vertical, Theme.Space.sm)
+                    .background(
+                        RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                            .fill(selection == t ? Theme.Palette.indigoTint : .clear)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, Theme.Space.md)
+        .padding(.vertical, Theme.Space.sm)
+        .background(Theme.Palette.surfaceRaised)
+    }
+}
+
+// MARK: Building blocks
+
+struct SettingsSection<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.sm) {
+            Text(title.uppercased())
+                .font(Theme.Font.label(11))
+                .tracking(0.6)
+                .foregroundStyle(Theme.Palette.inkFaint)
+            VStack(alignment: .leading, spacing: Theme.Space.md) {
+                content
+            }
+            .padding(Theme.Space.lg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
+                    .fill(Theme.Palette.surfaceRaised)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
+                            .strokeBorder(Theme.Palette.hairline)
+                    )
+            )
+        }
+    }
+}
+
+private struct Hint: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).font(Theme.Font.body(12)).foregroundStyle(Theme.Palette.inkMuted)
     }
 }
 
@@ -25,28 +120,32 @@ private struct GeneralTab: View {
     @EnvironmentObject var settings: AppSettings
 
     var body: some View {
-        Form {
-            Section("Hotkey") {
-                Toggle("Use a modifier key (hold right Option)", isOn: $settings.hotkeyIsModifierOnly)
+        VStack(spacing: Theme.Space.xl) {
+            SettingsSection(title: "Hotkey") {
+                Toggle(isOn: $settings.hotkeyIsModifierOnly) {
+                    Text("Use a modifier key (hold right Option)").font(Theme.Font.body(13))
+                }
+                .tint(Theme.Palette.indigo)
                 if !settings.hotkeyIsModifierOnly {
                     HStack {
-                        Text("Key code")
+                        Text("Key code").font(Theme.Font.body(13))
+                        Spacer()
                         TextField("keyCode", value: $settings.hotkeyKeyCode, format: .number)
-                            .frame(width: 80)
+                            .frame(width: 70).multilineTextAlignment(.trailing)
                     }
-                    Text("Hold this key to record. Release to transcribe.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Hint("Hold this key to record. Release to transcribe.")
                 }
             }
-            Section("Feedback") {
-                Toggle("Play start and stop sounds", isOn: $settings.playSounds)
+            SettingsSection(title: "Feedback") {
+                Toggle(isOn: $settings.playSounds) {
+                    Text("Play start and stop sounds").font(Theme.Font.body(13))
+                }
+                .tint(Theme.Palette.indigo)
             }
-            Section("Permissions") {
-                Text("Murmur needs Microphone and Accessibility permissions. Grant them in System Settings > Privacy & Security.")
-                    .font(.caption).foregroundStyle(.secondary)
+            SettingsSection(title: "Permissions") {
+                Hint("Murmur needs Microphone and Accessibility access. Grant both in System Settings, Privacy and Security.")
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -58,90 +157,92 @@ private struct EngineTab: View {
     @AppStorage("usesPythonEngine") private var usesPythonEngine = false
 
     var body: some View {
-        Form {
-            Section("Transcription engine") {
-                Picker("Engine", selection: $usesPythonEngine) {
+        VStack(spacing: Theme.Space.xl) {
+            SettingsSection(title: "Transcription engine") {
+                Picker("", selection: $usesPythonEngine) {
                     Text("Native (whisper.cpp)").tag(false)
                     Text("Python sidecar (faster-whisper)").tag(true)
                 }
                 .pickerStyle(.radioGroup)
+                .labelsHidden()
                 if usesPythonEngine {
-                    Text("Start the Python engine with: python -m murmur_engine. If it is not running, Murmur falls back to the native engine automatically.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Hint("Start the Python engine with: python -m murmur_engine. If it is not running, Murmur falls back to native automatically.")
                 }
             }
 
-            Section("Active model") {
-                Picker("Whisper model", selection: $settings.model) {
-                    ForEach(WhisperModel.allCases) { Text($0.label).tag($0) }
+            SettingsSection(title: "Active model") {
+                HStack {
+                    Text("Model").font(Theme.Font.body(13))
+                    Spacer()
+                    Picker("", selection: $settings.model) {
+                        ForEach(WhisperModel.allCases) { Text($0.shortName).tag($0) }
+                    }.labelsHidden().frame(width: 150)
                 }
-                Picker("Language", selection: $settings.language) {
-                    Text("Auto detect").tag("auto")
-                    Text("English").tag("en")
-                    Text("Spanish").tag("es")
-                    Text("French").tag("fr")
-                    Text("German").tag("de")
+                HStack {
+                    Text("Language").font(Theme.Font.body(13))
+                    Spacer()
+                    Picker("", selection: $settings.language) {
+                        Text("Auto detect").tag("auto")
+                        Text("English").tag("en")
+                        Text("Spanish").tag("es")
+                        Text("French").tag("fr")
+                        Text("German").tag("de")
+                    }.labelsHidden().frame(width: 150)
                 }
                 if !models.isInstalled(settings.model) {
-                    Label("This model is not downloaded yet. Get it below.",
-                          systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption).foregroundStyle(.orange)
+                    StatusChip(kind: .warning, text: "Not downloaded yet. Get it below.")
                 }
             }
 
-            Section("Manage models") {
-                ForEach(WhisperModel.allCases) { model in
-                    ModelRow(model: model)
+            SettingsSection(title: "Manage models") {
+                ForEach(Array(WhisperModel.allCases.enumerated()), id: \.element) { idx, model in
+                    ModelManageRow(model: model)
+                    if idx < WhisperModel.allCases.count - 1 {
+                        Divider().overlay(Theme.Palette.hairlineSoft)
+                    }
                 }
             }
         }
-        .formStyle(.grouped)
     }
 }
 
-// One row per model in the manage list: shows installed state, a download button
-// with live progress, or a remove control.
-private struct ModelRow: View {
+private struct ModelManageRow: View {
     @EnvironmentObject var models: ModelManager
     let model: WhisperModel
 
     var body: some View {
         let state = models.downloads[model]
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(model.label)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(model.shortName).font(Theme.Font.body(13)).foregroundStyle(Theme.Palette.ink)
+                Text(model.sizeHint).font(Theme.Font.body(11)).foregroundStyle(Theme.Palette.inkFaint)
                 if let err = state?.error {
-                    Text(err).font(.caption2).foregroundStyle(.red)
+                    Text(err).font(Theme.Font.body(10)).foregroundStyle(Theme.Palette.warning)
                 }
             }
             Spacer()
-
             if models.isInstalled(model) {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                Button(role: .destructive) {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.Palette.success)
+                Button {
                     models.remove(model)
                 } label: {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(.borderless)
-                .help("Remove this model")
+                    Image(systemName: "trash").foregroundStyle(Theme.Palette.inkFaint)
+                }.buttonStyle(.plain).help("Remove this model")
             } else if let state, state.isDownloading {
-                ProgressView(value: state.progress)
-                    .frame(width: 90)
+                ProgressView(value: state.progress).frame(width: 80).tint(Theme.Palette.indigo)
                 Text("\(Int(state.progress * 100))%")
-                    .font(.caption).monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .font(Theme.Font.mono(11)).foregroundStyle(Theme.Palette.inkMuted)
                 Button {
                     models.cancel(model)
                 } label: {
-                    Image(systemName: "xmark.circle")
-                }
-                .buttonStyle(.borderless)
+                    Image(systemName: "xmark.circle").foregroundStyle(Theme.Palette.inkFaint)
+                }.buttonStyle(.plain)
             } else {
                 Button("Download") { models.download(model) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SecondaryButtonStyle())
             }
         }
+        .padding(.vertical, 4)
     }
 }
 
@@ -152,39 +253,50 @@ private struct CleanupTab: View {
     @State private var apiKey: String = ""
 
     var body: some View {
-        Form {
-            Section("Cleanup mode") {
-                Picker("Mode", selection: $settings.cleanupMode) {
-                    ForEach(CleanupMode.allCases) { Text($0.label).tag($0) }
+        VStack(spacing: Theme.Space.xl) {
+            SettingsSection(title: "Cleanup mode") {
+                HStack {
+                    Text("Mode").font(Theme.Font.body(13))
+                    Spacer()
+                    Picker("", selection: $settings.cleanupMode) {
+                        ForEach(CleanupMode.allCases) { Text($0.label).tag($0) }
+                    }.labelsHidden().frame(width: 200)
                 }
-                Picker("Tone", selection: $settings.tone) {
-                    ForEach(TonePreset.allCases) { Text($0.label).tag($0) }
+                HStack {
+                    Text("Tone").font(Theme.Font.body(13))
+                    Spacer()
+                    Picker("", selection: $settings.tone) {
+                        ForEach(TonePreset.allCases) { Text($0.label).tag($0) }
+                    }.labelsHidden().frame(width: 150)
                 }
             }
+
             if settings.cleanupMode == .localLLM {
-                Section("Local LLM (Ollama)") {
-                    TextField("Ollama model", text: $settings.ollamaModel)
-                    Text("Requires Ollama running locally. Pull a model first, for example: ollama pull llama3.2:3b")
-                        .font(.caption).foregroundStyle(.secondary)
+                SettingsSection(title: "Local LLM (Ollama)") {
+                    HStack {
+                        Text("Model").font(Theme.Font.body(13))
+                        Spacer()
+                        TextField("llama3.2:3b", text: $settings.ollamaModel).frame(width: 180)
+                    }
+                    Hint("Requires Ollama running locally. Pull a model first: ollama pull llama3.2:3b")
                 }
             }
+
             if settings.cleanupMode == .cloudAPI {
-                Section("Cloud API (optional)") {
-                    Picker("Provider", selection: $settings.cloudProvider) {
+                SettingsSection(title: "Cloud API") {
+                    Picker("", selection: $settings.cloudProvider) {
                         Text("OpenAI").tag("openai")
                         Text("Anthropic").tag("anthropic")
-                    }
+                    }.pickerStyle(.segmented).labelsHidden()
                     SecureField("API key", text: $apiKey)
-                    Button("Save key to Keychain") {
+                    PrimaryButton("Save key to Keychain") {
                         KeychainStore.setAPIKey(apiKey, for: settings.cloudProvider)
                         apiKey = ""
                     }
-                    Text("Your key is stored in the macOS Keychain, never on any server.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Hint("Your key is stored in the macOS Keychain, never on any server.")
                 }
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -195,26 +307,32 @@ private struct VocabularyTab: View {
     @State private var newWord = ""
 
     var body: some View {
-        VStack(alignment: .leading) {
-            Text("Custom vocabulary")
-                .font(.headline)
-            Text("Names, jargon, and acronyms Murmur should spell correctly.")
-                .font(.caption).foregroundStyle(.secondary)
+        SettingsSection(title: "Custom vocabulary") {
+            Hint("Names, jargon, and acronyms Murmur should spell correctly.")
             HStack {
                 TextField("Add a word or phrase", text: $newWord)
-                Button("Add") {
+                PrimaryButton("Add") {
                     let w = newWord.trimmingCharacters(in: .whitespaces)
                     if !w.isEmpty { settings.vocabulary.append(w); newWord = "" }
                 }
             }
-            List {
-                ForEach(settings.vocabulary, id: \.self) { word in
-                    Text(word)
+            ForEach(Array(settings.vocabulary.enumerated()), id: \.offset) { idx, word in
+                HStack {
+                    Text(word).font(Theme.Font.body(13)).foregroundStyle(Theme.Palette.ink)
+                    Spacer()
+                    Button {
+                        settings.vocabulary.remove(at: idx)
+                    } label: {
+                        Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Theme.Palette.inkFaint)
+                    }.buttonStyle(.plain)
                 }
-                .onDelete { settings.vocabulary.remove(atOffsets: $0) }
+                .padding(.vertical, 5)
+                if idx < settings.vocabulary.count - 1 {
+                    Divider().overlay(Theme.Palette.hairlineSoft)
+                }
             }
         }
-        .padding(.vertical)
     }
 }
 
@@ -226,15 +344,12 @@ private struct SnippetsTab: View {
     @State private var expansion = ""
 
     var body: some View {
-        VStack(alignment: .leading) {
-            Text("Snippets")
-                .font(.headline)
-            Text("Say the trigger phrase and Murmur expands it into the full text.")
-                .font(.caption).foregroundStyle(.secondary)
+        SettingsSection(title: "Snippets") {
+            Hint("Say the trigger phrase and Murmur expands it into the full text.")
             HStack {
                 TextField("Trigger (spoken)", text: $trigger)
                 TextField("Expands to", text: $expansion)
-                Button("Add") {
+                PrimaryButton("Add") {
                     let t = trigger.trimmingCharacters(in: .whitespaces)
                     if !t.isEmpty {
                         settings.snippets.append(Snippet(trigger: t, expansion: expansion))
@@ -242,16 +357,25 @@ private struct SnippetsTab: View {
                     }
                 }
             }
-            List {
-                ForEach(settings.snippets) { snippet in
-                    VStack(alignment: .leading) {
-                        Text(snippet.trigger).bold()
-                        Text(snippet.expansion).font(.caption).foregroundStyle(.secondary)
+            ForEach(Array(settings.snippets.enumerated()), id: \.element.id) { idx, snippet in
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(snippet.trigger).font(Theme.Font.label(13)).foregroundStyle(Theme.Palette.ink)
+                        Text(snippet.expansion).font(Theme.Font.body(11)).foregroundStyle(Theme.Palette.inkMuted)
                     }
+                    Spacer()
+                    Button {
+                        settings.snippets.remove(at: idx)
+                    } label: {
+                        Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Theme.Palette.inkFaint)
+                    }.buttonStyle(.plain)
                 }
-                .onDelete { settings.snippets.remove(atOffsets: $0) }
+                .padding(.vertical, 5)
+                if idx < settings.snippets.count - 1 {
+                    Divider().overlay(Theme.Palette.hairlineSoft)
+                }
             }
         }
-        .padding(.vertical)
     }
 }

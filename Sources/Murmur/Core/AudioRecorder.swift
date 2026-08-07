@@ -18,6 +18,10 @@ final class AudioRecorder {
     private(set) var samples: [Float] = []
     private(set) var isRecording = false
 
+    /// Called on the main queue with a normalized 0...1 audio level, roughly ten
+    /// times a second, so the recording HUD waveform can react to the voice.
+    var onLevel: ((Float) -> Void)?
+
     /// Ask for mic permission up front so the first dictation is not delayed.
     static func requestPermission(_ completion: @escaping (Bool) -> Void) {
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
@@ -82,5 +86,15 @@ final class AudioRecorder {
         guard let ch = out.floatChannelData?[0] else { return }
         let count = Int(out.frameLength)
         samples.append(contentsOf: UnsafeBufferPointer(start: ch, count: count))
+
+        // Compute an RMS level for the HUD waveform.
+        if let onLevel, count > 0 {
+            var sumSquares: Float = 0
+            for i in 0..<count { sumSquares += ch[i] * ch[i] }
+            let rms = (sumSquares / Float(count)).squareRoot()
+            // Map RMS to a lively 0...1 range (voice rarely hits 1.0 raw).
+            let level = min(1, rms * 8)
+            DispatchQueue.main.async { onLevel(level) }
+        }
     }
 }

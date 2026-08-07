@@ -21,6 +21,8 @@ enum PipelineState: Equatable {
 final class DictationPipeline: ObservableObject {
     @Published private(set) var state: PipelineState = .idle
     @Published var lastTranscript: String = ""
+    /// Live mic level 0...1 while recording, for the HUD waveform.
+    @Published private(set) var audioLevel: Float = 0
 
     private let recorder = AudioRecorder()
     private let settings: AppSettings
@@ -33,6 +35,9 @@ final class DictationPipeline: ObservableObject {
 
     init(settings: AppSettings) {
         self.settings = settings
+        recorder.onLevel = { [weak self] level in
+            self?.audioLevel = level
+        }
     }
 
     func begin() {
@@ -49,6 +54,7 @@ final class DictationPipeline: ObservableObject {
     func end() {
         guard state == .recording else { return }
         let samples = recorder.stop()
+        audioLevel = 0
         state = .transcribing
         if settings.playSounds { NSSound(named: "Pop")?.play() }
 
