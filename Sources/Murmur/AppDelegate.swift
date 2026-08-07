@@ -71,18 +71,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupHotkey() {
-        let hk = HotkeyManager(keyCode: settings.hotkeyKeyCode,
-                               modifierOnly: settings.hotkeyIsModifierOnly)
+        let hk = HotkeyManager(key: settings.pushToTalkKey)
         hk.onKeyDown = { [weak self] in self?.pipeline.begin() }
         hk.onKeyUp = { [weak self] in self?.pipeline.end() }
         hk.start()
         hotkey = hk
 
         // Keep the hotkey in sync if the user rebinds it.
-        settings.$hotkeyKeyCode
-            .combineLatest(settings.$hotkeyIsModifierOnly)
-            .sink { [weak self] code, modOnly in
-                self?.hotkey?.update(keyCode: code, modifierOnly: modOnly)
+        settings.$pushToTalkKey
+            .sink { [weak self] key in
+                self?.hotkey?.update(key: key)
             }
             .store(in: &cancellables)
     }

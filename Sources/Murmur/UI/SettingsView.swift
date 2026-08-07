@@ -121,20 +121,15 @@ private struct GeneralTab: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.xl) {
-            SettingsSection(title: "Hotkey") {
-                Toggle(isOn: $settings.hotkeyIsModifierOnly) {
-                    Text("Use a modifier key (hold right Option)").font(Theme.Font.body(13))
+            SettingsSection(title: "Push to talk key") {
+                HStack {
+                    Text("Hold this key to dictate").font(Theme.Font.body(13))
+                    Spacer()
+                    Picker("", selection: $settings.pushToTalkKey) {
+                        ForEach(PushToTalkKey.allCases) { Text($0.label).tag($0) }
+                    }.labelsHidden().frame(width: 190)
                 }
-                .tint(Theme.Palette.indigo)
-                if !settings.hotkeyIsModifierOnly {
-                    HStack {
-                        Text("Key code").font(Theme.Font.body(13))
-                        Spacer()
-                        TextField("keyCode", value: $settings.hotkeyKeyCode, format: .number)
-                            .frame(width: 70).multilineTextAlignment(.trailing)
-                    }
-                    Hint("Hold this key to record. Release to transcribe.")
-                }
+                Hint("Hold the key, speak, then release. Murmur transcribes what you said and types it into the app you are using. Modifier keys work best because they rarely clash with normal typing.")
             }
             SettingsSection(title: "Feedback") {
                 Toggle(isOn: $settings.playSounds) {

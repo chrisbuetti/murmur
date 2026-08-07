@@ -92,8 +92,7 @@ struct Snippet: Codable, Identifiable, Equatable {
 }
 
 final class AppSettings: ObservableObject {
-    @Published var hotkeyKeyCode: UInt16 { didSet { save() } }
-    @Published var hotkeyIsModifierOnly: Bool { didSet { save() } }
+    @Published var pushToTalkKey: PushToTalkKey { didSet { save() } }
     @Published var model: WhisperModel { didSet { save() } }
     @Published var language: String { didSet { save() } }   // "auto" or ISO code
     @Published var cleanupMode: CleanupMode { didSet { save() } }
@@ -110,9 +109,7 @@ final class AppSettings: ObservableObject {
 
     init() {
         let d = UserDefaults.standard
-        // 61 is the key code for right Option on macOS.
-        hotkeyKeyCode = UInt16(d.object(forKey: "hotkeyKeyCode") as? Int ?? 61)
-        hotkeyIsModifierOnly = d.object(forKey: "hotkeyIsModifierOnly") as? Bool ?? true
+        pushToTalkKey = PushToTalkKey(rawValue: d.string(forKey: "pushToTalkKey") ?? "rightOption") ?? .rightOption
         model = WhisperModel(rawValue: d.string(forKey: "model") ?? "small") ?? .small
         language = d.string(forKey: "language") ?? "auto"
         cleanupMode = CleanupMode(rawValue: d.string(forKey: "cleanupMode") ?? "rules") ?? .rules
@@ -130,8 +127,7 @@ final class AppSettings: ObservableObject {
     }
 
     private func save() {
-        defaults.set(Int(hotkeyKeyCode), forKey: "hotkeyKeyCode")
-        defaults.set(hotkeyIsModifierOnly, forKey: "hotkeyIsModifierOnly")
+        defaults.set(pushToTalkKey.rawValue, forKey: "pushToTalkKey")
         defaults.set(model.rawValue, forKey: "model")
         defaults.set(language, forKey: "language")
         defaults.set(cleanupMode.rawValue, forKey: "cleanupMode")

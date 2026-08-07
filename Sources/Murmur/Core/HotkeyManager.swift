@@ -2,10 +2,9 @@ import Foundation
 import AppKit
 import Carbon.HIToolbox
 
-// Global push to talk hotkey. Uses a CGEvent tap so we can detect the hotkey being
-// held down and released even while another app is focused. Two modes:
-//   - modifier only (default): hold a modifier such as right Option
-//   - regular key: hold a specific key code
+// Global push to talk hotkey. Uses a CGEvent tap so we can detect the chosen key
+// being held and released even while another app is focused. The user picks which
+// modifier key to hold (right Option by default) from Settings.
 //
 // Requires Accessibility permission (same permission we need to type into apps).
 
@@ -17,26 +16,20 @@ final class HotkeyManager {
     private var runLoopSource: CFRunLoopSource?
     private var isDown = false
 
-    private var keyCode: UInt16
-    private var modifierOnly: Bool
+    private var key: PushToTalkKey
 
-    // Right Option raw key code is 61; its flag mask is used for modifier only mode.
-    private let rightOptionMask: CGEventFlags = CGEventFlags(rawValue: 0x00000040)
-
-    init(keyCode: UInt16, modifierOnly: Bool) {
-        self.keyCode = keyCode
-        self.modifierOnly = modifierOnly
+    init(key: PushToTalkKey) {
+        self.key = key
     }
 
-    func update(keyCode: UInt16, modifierOnly: Bool) {
-        self.keyCode = keyCode
-        self.modifierOnly = modifierOnly
+    func update(key: PushToTalkKey) {
+        self.key = key
+        // Reset so a mode change does not leave us stuck mid press.
+        isDown = false
     }
 
     func start() {
-        let mask = (1 << CGEventType.keyDown.rawValue) |
-                   (1 << CGEventType.keyUp.rawValue) |
-                   (1 << CGEventType.flagsChanged.rawValue)
+        let mask = (1 << CGEventType.flagsChanged.rawValue)
 
         let callback: CGEventTapCallBack = { _, type, event, refcon in
             guard let refcon else { return Unmanaged.passUnretained(event) }
@@ -64,26 +57,14 @@ final class HotkeyManager {
     }
 
     private func handle(type: CGEventType, event: CGEvent) {
-        if modifierOnly {
-            guard type == .flagsChanged else { return }
-            let held = event.flags.contains(rightOptionMask)
-            if held && !isDown {
-                isDown = true
-                DispatchQueue.main.async { self.onKeyDown?() }
-            } else if !held && isDown {
-                isDown = false
-                DispatchQueue.main.async { self.onKeyUp?() }
-            }
-        } else {
-            let code = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-            guard code == keyCode else { return }
-            if type == .keyDown && !isDown {
-                isDown = true
-                DispatchQueue.main.async { self.onKeyDown?() }
-            } else if type == .keyUp && isDown {
-                isDown = false
-                DispatchQueue.main.async { self.onKeyUp?() }
-            }
+        guard type == .flagsChanged else { return }
+        let held = key.isHeld(in: event)
+        if held && !isDown {
+            isDown = true
+            DispatchQueue.main.async { self.onKeyDown?() }
+        } else if !held && isDown {
+            isDown = false
+            DispatchQueue.main.async { self.onKeyUp?() }
         }
     }
 
