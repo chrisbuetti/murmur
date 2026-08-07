@@ -143,6 +143,50 @@ private struct LabeledToggle: View {
     }
 }
 
+// A dropdown for choosing the push to talk key. Built on Menu (not Picker) because
+// a plain Picker renders blank outside of a Form on macOS. The button shows the
+// current selection and its own chevron, so it always displays a value.
+private struct KeyDropdown: View {
+    @Binding var selection: PushToTalkKey
+
+    var body: some View {
+        Menu {
+            ForEach(PushToTalkKey.allCases) { key in
+                Button {
+                    selection = key
+                } label: {
+                    if key == selection {
+                        Label(key.label, systemImage: "checkmark")
+                    } else {
+                        Text(key.label)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(selection.label)
+                    .font(Theme.Font.body(13))
+                    .foregroundStyle(Theme.Palette.ink)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Theme.Palette.inkMuted)
+            }
+            .padding(.horizontal, Theme.Space.md)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                    .fill(Theme.Palette.card)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                            .strokeBorder(Theme.Palette.hairline)
+                    )
+            )
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+    }
+}
+
 // MARK: General
 
 private struct GeneralTab: View {
@@ -156,12 +200,7 @@ private struct GeneralTab: View {
                         .font(Theme.Font.body(13))
                         .foregroundStyle(Theme.Palette.ink)
                     Spacer()
-                    Picker("", selection: $settings.pushToTalkKey) {
-                        ForEach(PushToTalkKey.allCases) { Text($0.label).tag($0) }
-                    }
-                    .labelsHidden()
-                    .frame(width: 190)
-                    .fixedSize()
+                    KeyDropdown(selection: $settings.pushToTalkKey)
                 }
                 Hint("Hold the key, speak, then release. Murmur transcribes what you said and types it into the app you are using. Modifier keys work best because they rarely clash with normal typing.")
             }
