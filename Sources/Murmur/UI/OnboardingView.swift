@@ -286,10 +286,11 @@ private struct PermissionStep: View {
                 StatusChip(kind: .granted, text: "Granted")
             case .denied, .notDetermined:
                 if attempted {
-                    // The user has opened settings. Because ad hoc builds may not
-                    // reflect a fresh grant until relaunch, reassure them rather
-                    // than showing a red blocker next to an enabled Continue.
-                    StatusChip(kind: .granted, text: "Ready. Click Continue")
+                    // Settings was opened but the grant is not detected yet. Tell
+                    // the truth: guide them to flip the toggle. We still allow
+                    // Continue (ad hoc builds may not see a fresh grant until
+                    // relaunch), but we do not pretend it is already done.
+                    StatusChip(kind: .waiting, text: "Toggle Murmur on in the list")
                 } else if status == .denied {
                     StatusChip(kind: .warning, text: "Not granted yet")
                 } else {
