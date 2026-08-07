@@ -36,20 +36,45 @@ final class AudioRecorder {
         }
     }
 
+    enum RecorderError: Error, LocalizedError {
+        case noInput
+        var errorDescription: String? {
+            switch self {
+            case .noInput: return "No microphone input available. Check your mic and its permission."
+            }
+        }
+    }
+
     func start() throws {
         guard !isRecording else { return }
         samples.removeAll(keepingCapacity: true)
 
         let input = engine.inputNode
-        let inputFormat = input.outputFormat(forBus: 0)
+        let inputFormat = input.inputFormat(forBus: 0)
+
+        // Guard against an invalid input format (0 channels or 0 sample rate),
+        // which happens right after a permission grant or when no mic is ready.
+        // Calling installTap with such a format throws an uncatchable Objective-C
+        // exception that would crash the app, so we bail cleanly instead.
+        guard inputFormat.channelCount > 0, inputFormat.sampleRate > 0 else {
+            throw RecorderError.noInput
+        }
+
         converter = AVAudioConverter(from: inputFormat, to: targetFormat)
 
-        input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [weak self] buffer, _ in
+        // Pass nil so the tap uses the input node's native format. This is more
+        // robust than forcing a format the node may not support.
+        input.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, _ in
             self?.append(buffer)
         }
 
         engine.prepare()
-        try engine.start()
+        do {
+            try engine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            throw error
+        }
         isRecording = true
     }
 
