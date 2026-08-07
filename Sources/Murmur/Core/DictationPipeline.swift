@@ -102,9 +102,9 @@ final class DictationPipeline: ObservableObject {
     private func nativeWhisper() throws -> WhisperService {
         let resources = Bundle.main.resourceURL ?? URL(fileURLWithPath: ".")
         let binary = resources.appendingPathComponent("whisper-cli")
-        let model = resources
-            .appendingPathComponent("models")
-            .appendingPathComponent(settings.model.filename)
+        // Models are managed by the app (downloaded via the UI) and live in
+        // Application Support, not the bundle.
+        let model = ModelManager.localURL(for: settings.model)
         return WhisperService(modelURL: model, binaryURL: binary, language: settings.language)
     }
 }

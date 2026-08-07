@@ -15,6 +15,8 @@ struct MurmurApp: App {
             SettingsView()
                 .environmentObject(appDelegate.settings)
                 .environmentObject(appDelegate.pipeline)
+                .environmentObject(appDelegate.models)
+                .environmentObject(appDelegate.permissions)
         }
     }
 }

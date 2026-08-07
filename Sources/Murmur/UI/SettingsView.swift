@@ -54,6 +54,7 @@ private struct GeneralTab: View {
 
 private struct EngineTab: View {
     @EnvironmentObject var settings: Settings
+    @EnvironmentObject var models: ModelManager
     @AppStorage("usesPythonEngine") private var usesPythonEngine = false
 
     var body: some View {
@@ -69,7 +70,8 @@ private struct EngineTab: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Section("Model") {
+
+            Section("Active model") {
                 Picker("Whisper model", selection: $settings.model) {
                     ForEach(WhisperModel.allCases) { Text($0.label).tag($0) }
                 }
@@ -80,9 +82,66 @@ private struct EngineTab: View {
                     Text("French").tag("fr")
                     Text("German").tag("de")
                 }
+                if !models.isInstalled(settings.model) {
+                    Label("This model is not downloaded yet. Get it below.",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+            }
+
+            Section("Manage models") {
+                ForEach(WhisperModel.allCases) { model in
+                    ModelRow(model: model)
+                }
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+// One row per model in the manage list: shows installed state, a download button
+// with live progress, or a remove control.
+private struct ModelRow: View {
+    @EnvironmentObject var models: ModelManager
+    let model: WhisperModel
+
+    var body: some View {
+        let state = models.downloads[model]
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.label)
+                if let err = state?.error {
+                    Text(err).font(.caption2).foregroundStyle(.red)
+                }
+            }
+            Spacer()
+
+            if models.isInstalled(model) {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                Button(role: .destructive) {
+                    models.remove(model)
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.borderless)
+                .help("Remove this model")
+            } else if let state, state.isDownloading {
+                ProgressView(value: state.progress)
+                    .frame(width: 90)
+                Text("\(Int(state.progress * 100))%")
+                    .font(.caption).monospacedDigit()
+                    .foregroundStyle(.secondary)
+                Button {
+                    models.cancel(model)
+                } label: {
+                    Image(systemName: "xmark.circle")
+                }
+                .buttonStyle(.borderless)
+            } else {
+                Button("Download") { models.download(model) }
+                    .buttonStyle(.bordered)
+            }
+        }
     }
 }
 

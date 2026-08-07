@@ -8,19 +8,30 @@ import Combine
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let settings = Settings()
+    let permissions = PermissionsManager()
+    let models = ModelManager()
     lazy var pipeline = DictationPipeline(settings: settings)
 
     private var statusItem: NSStatusItem?
     private var hotkey: HotkeyManager?
     private var cancellables = Set<AnyCancellable>()
+    private var onboardingWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
 
         setupStatusItem()
-        requestPermissions()
         setupHotkey()
         observeState()
+
+        // Show onboarding on first launch or if no model is installed yet, so the
+        // user never has to touch a terminal to get going.
+        let onboarded = UserDefaults.standard.bool(forKey: "didOnboard")
+        if !onboarded || models.installed.isEmpty {
+            showOnboarding()
+        } else {
+            requestPermissions()
+        }
     }
 
     private func setupStatusItem() {
@@ -100,5 +111,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
         }
+    }
+
+    // MARK: Onboarding
+
+    private func showOnboarding() {
+        let root = OnboardingView(onFinish: { [weak self] in
+            self?.finishOnboarding()
+        })
+        .environmentObject(settings)
+        .environmentObject(permissions)
+        .environmentObject(models)
+
+        let hosting = NSHostingController(rootView: root)
+        let window = NSWindow(contentViewController: hosting)
+        window.title = "Welcome to Murmur"
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        window.center()
+        window.level = .floating
+        onboardingWindow = window
+
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    private func finishOnboarding() {
+        UserDefaults.standard.set(true, forKey: "didOnboard")
+        onboardingWindow?.close()
+        onboardingWindow = nil
+        permissions.refresh()
     }
 }

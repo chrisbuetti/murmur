@@ -58,6 +58,7 @@ Good dictation should not cost a monthly subscription, and it should not require
 - **Custom vocabulary.** Teach Murmur your names, jargon, and acronyms so they are spelled correctly.
 - **Snippets.** Say a trigger phrase and expand it into canned text (emails, addresses, bios).
 - **Menu bar app.** Lives quietly in the menu bar with a tabbed settings window. No dock icon.
+- **Guided setup, no terminal.** First launch onboarding grants permissions and downloads a model with a progress bar. In app model management lets you add or remove models any time.
 - **Optional Python engine.** Flip a switch to route transcription through a local [faster-whisper](https://github.com/SYSTRAN/faster-whisper) FastAPI service for more speed and accuracy. Falls back to native automatically if it is not running.
 - **Privacy first.** Audio is processed in memory and discarded. Nothing is stored on any server.
 
@@ -108,20 +109,33 @@ Full detail, including the reasoning behind the sidecar split, is in [ARCHITECTU
 
 > A prebuilt `.dmg` will be published on the Releases page once notarized. For now, build from source.
 
+### First run is UI based
+
+Murmur has a guided onboarding flow. On first launch it walks you through everything with a point and click wizard, no terminal required:
+
+1. **Welcome** screen.
+2. **Microphone** permission, with a button that triggers the system prompt and a live status checkmark.
+3. **Accessibility** permission, with a button that opens the right System Settings pane. The window watches for you toggling Murmur on and updates automatically.
+4. **Model download.** Pick a Whisper model and download it with a progress bar, straight from the app. Nothing to install by hand.
+5. **Done.** You are ready to dictate.
+
+You can add, switch, or remove models any time later from **Settings > Engine > Manage models**, again all in the UI with download progress and a remove button per model.
+
 ### Build from source
 
 ```bash
 git clone https://github.com/chrisbuetti/murmur.git
 cd murmur
 
-# Builds whisper.cpp and downloads a default model into Resources/
-./scripts/setup.sh          # or: ./scripts/setup.sh base  (smaller/faster)
+# Builds the whisper.cpp transcription binary and installs it into Resources.
+# This does NOT download models; the app does that itself in the UI.
+./scripts/setup.sh
 
 # Build the app
 swift build                 # or open the project in Xcode
 ```
 
-Grant Microphone and Accessibility permissions when prompted (System Settings > Privacy & Security). Both are required: microphone to hear you, accessibility to type into other apps.
+On first launch the onboarding wizard handles permissions and downloads your first model. Models are stored in `~/Library/Application Support/Murmur/models`.
 
 ### Optional Python engine
 
@@ -225,10 +239,13 @@ murmur/
       EngineClient.swift        HTTP client for the Python sidecar
       CleanupService.swift      rules / Ollama / cloud cleanup
       KeychainStore.swift       cloud API keys in the Keychain
+      ModelManager.swift        download / install / remove models (with progress)
+      PermissionsManager.swift  live mic + accessibility status and requests
     Models/
       Settings.swift            persisted user settings
     UI/
       SettingsView.swift        tabbed SwiftUI settings window
+      OnboardingView.swift      first launch setup wizard
   python/
     pyproject.toml              packaging, ruff, mypy, pytest config
     src/murmur_engine/          the FastAPI engine + tools
@@ -241,6 +258,8 @@ murmur/
 
 ## Roadmap
 
+- [x] Guided first launch onboarding (permissions + model download, no terminal)
+- [x] In app model management with download progress
 - [ ] Notarized `.dmg` on the Releases page
 - [ ] Recording HUD overlay (waveform while you speak)
 - [ ] Per app style profiles (formal in email, casual in chat)
