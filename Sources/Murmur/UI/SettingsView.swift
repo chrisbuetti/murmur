@@ -132,6 +132,11 @@ private struct GeneralTab: View {
                 Hint("Hold the key, speak, then release. Murmur transcribes what you said and types it into the app you are using. Modifier keys work best because they rarely clash with normal typing.")
             }
             SettingsSection(title: "Feedback") {
+                Toggle(isOn: $settings.alwaysShowIndicator) {
+                    Text("Always show the on screen indicator").font(Theme.Font.body(13))
+                }
+                .tint(Theme.Palette.indigo)
+                Hint("Keeps a small pill near the bottom of the screen so you always know Murmur is ready. It comes alive with a waveform while you dictate. Turn off to only show it while recording.")
                 Toggle(isOn: $settings.playSounds) {
                     Text("Play start and stop sounds").font(Theme.Font.body(13))
                 }

@@ -13,46 +13,52 @@ struct RecordingHUD: View {
     let level: Float
 
     var body: some View {
-        HStack(spacing: Theme.Space.md) {
+        HStack(spacing: Theme.Space.sm) {
             switch state {
             case .recording:
                 statusDot(color: Theme.Palette.warning, pulsing: true)
                 Waveform(level: level)
-                    .frame(width: 130, height: 22)
+                    .frame(width: 118, height: 20)
                 Text("Listening")
-                    .font(Theme.Font.label(13))
+                    .font(Theme.Font.label(12))
                     .foregroundStyle(.white)
             case .transcribing:
                 TranscribingShimmer()
-                    .frame(width: 130, height: 22)
+                    .frame(width: 118, height: 20)
                 Text("Transcribing")
-                    .font(Theme.Font.label(13))
+                    .font(Theme.Font.label(12))
                     .foregroundStyle(.white.opacity(0.9))
             default:
+                // Compact idle indicator: a small mic and a row of dots, like a
+                // resting waveform. Always visible so you know Murmur is ready.
                 Image(systemName: "mic.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
-                Text("Murmur")
-                    .font(Theme.Font.label(13))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.85))
+                IdleDots()
             }
         }
-        .padding(.horizontal, Theme.Space.lg)
-        .padding(.vertical, Theme.Space.md)
+        .padding(.horizontal, state == .idle ? Theme.Space.md : Theme.Space.lg)
+        .padding(.vertical, 9)
         .background(
             Capsule(style: .continuous)
-                .fill(Theme.hudGradient)
+                .fill(pillFill)
                 .overlay(
                     Capsule(style: .continuous)
-                        .fill(.white.opacity(0.06))
+                        .strokeBorder(.white.opacity(0.14), lineWidth: 1)
                 )
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(.white.opacity(0.18), lineWidth: 1)
-                )
-                .shadow(color: .black.opacity(0.28), radius: 22, x: 0, y: 12)
+                .shadow(color: .black.opacity(0.32), radius: 18, x: 0, y: 8)
         )
-        .animation(.easeInOut(duration: 0.2), value: hudCaseID)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: hudCaseID)
+    }
+
+    // Idle is a dark neutral pill (Wispr style); active states use the indigo gradient.
+    private var pillFill: AnyShapeStyle {
+        switch state {
+        case .idle, .error:
+            return AnyShapeStyle(Color(hex: 0x1E1F26).opacity(0.92))
+        default:
+            return AnyShapeStyle(Theme.hudGradient)
+        }
     }
 
     // A stable identifier so animations trigger only on real state transitions.
@@ -70,6 +76,20 @@ struct RecordingHUD: View {
             .fill(color)
             .frame(width: 8, height: 8)
             .modifier(PulseModifier(active: pulsing))
+    }
+}
+
+// The resting dotted waveform shown in the idle pill, like Wispr's idle dots.
+private struct IdleDots: View {
+    private let count = 9
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<count, id: \.self) { _ in
+                Circle()
+                    .fill(.white.opacity(0.55))
+                    .frame(width: 3, height: 3)
+            }
+        }
     }
 }
 

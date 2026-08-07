@@ -102,6 +102,7 @@ final class AppSettings: ObservableObject {
     @Published var vocabulary: [String] { didSet { save() } }
     @Published var snippets: [Snippet] { didSet { save() } }
     @Published var playSounds: Bool { didSet { save() } }
+    @Published var alwaysShowIndicator: Bool { didSet { save() } }
 
     // Cloud API keys live in the Keychain, not UserDefaults. See KeychainStore.
 
@@ -118,6 +119,7 @@ final class AppSettings: ObservableObject {
         cloudProvider = d.string(forKey: "cloudProvider") ?? "openai"
         vocabulary = (d.array(forKey: "vocabulary") as? [String]) ?? []
         playSounds = d.object(forKey: "playSounds") as? Bool ?? true
+        alwaysShowIndicator = d.object(forKey: "alwaysShowIndicator") as? Bool ?? true
         if let data = d.data(forKey: "snippets"),
            let decoded = try? JSONDecoder().decode([Snippet].self, from: data) {
             snippets = decoded
@@ -136,6 +138,7 @@ final class AppSettings: ObservableObject {
         defaults.set(cloudProvider, forKey: "cloudProvider")
         defaults.set(vocabulary, forKey: "vocabulary")
         defaults.set(playSounds, forKey: "playSounds")
+        defaults.set(alwaysShowIndicator, forKey: "alwaysShowIndicator")
         if let data = try? JSONEncoder().encode(snippets) {
             defaults.set(data, forKey: "snippets")
         }

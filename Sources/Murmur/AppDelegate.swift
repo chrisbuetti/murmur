@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupStatusItem()
         setupHotkey()
         observeState()
-        hudController = HUDController(pipeline: pipeline)
+        hudController = HUDController(pipeline: pipeline, settings: settings)
 
         // Show onboarding only on the very first launch. After the user has been
         // through it once, we never force it again; they manage models and
