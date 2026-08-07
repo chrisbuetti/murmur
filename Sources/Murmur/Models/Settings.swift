@@ -1,0 +1,114 @@
+import Foundation
+import Combine
+
+// User configurable settings, persisted to UserDefaults. This is the single
+// source of truth the Settings UI binds to and the pipeline reads from.
+
+enum CleanupMode: String, CaseIterable, Codable, Identifiable {
+    case off          // type the raw whisper output verbatim
+    case rules        // fast local regex cleanup only (no LLM)
+    case localLLM     // Ollama running on this machine
+    case cloudAPI     // optional OpenAI or Anthropic key
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .off: return "Off (raw transcript)"
+        case .rules: return "Rules only (fast, offline)"
+        case .localLLM: return "Local LLM (Ollama)"
+        case .cloudAPI: return "Cloud API (bring your own key)"
+        }
+    }
+}
+
+enum TonePreset: String, CaseIterable, Codable, Identifiable {
+    case raw
+    case casual
+    case formal
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .raw: return "Raw"
+        case .casual: return "Casual"
+        case .formal: return "Formal"
+        }
+    }
+}
+
+enum WhisperModel: String, CaseIterable, Codable, Identifiable {
+    case tiny, base, small, medium, largeV3 = "large-v3"
+
+    var id: String { rawValue }
+    var filename: String { "ggml-\(rawValue).bin" }
+    var label: String {
+        switch self {
+        case .tiny: return "Tiny (fastest, ~75MB)"
+        case .base: return "Base (~145MB)"
+        case .small: return "Small (balanced, ~500MB)"
+        case .medium: return "Medium (~1.5GB)"
+        case .largeV3: return "Large v3 (best, ~3GB)"
+        }
+    }
+}
+
+struct Snippet: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var trigger: String   // spoken shortcut, for example "my address"
+    var expansion: String // what it expands into
+}
+
+final class Settings: ObservableObject {
+    @Published var hotkeyKeyCode: UInt16 { didSet { save() } }
+    @Published var hotkeyIsModifierOnly: Bool { didSet { save() } }
+    @Published var model: WhisperModel { didSet { save() } }
+    @Published var language: String { didSet { save() } }   // "auto" or ISO code
+    @Published var cleanupMode: CleanupMode { didSet { save() } }
+    @Published var tone: TonePreset { didSet { save() } }
+    @Published var ollamaModel: String { didSet { save() } }
+    @Published var cloudProvider: String { didSet { save() } } // "openai" | "anthropic"
+    @Published var vocabulary: [String] { didSet { save() } }
+    @Published var snippets: [Snippet] { didSet { save() } }
+    @Published var playSounds: Bool { didSet { save() } }
+
+    // Cloud API keys live in the Keychain, not UserDefaults. See KeychainStore.
+
+    private let defaults = UserDefaults.standard
+
+    init() {
+        let d = UserDefaults.standard
+        // 61 is the key code for right Option on macOS.
+        hotkeyKeyCode = UInt16(d.object(forKey: "hotkeyKeyCode") as? Int ?? 61)
+        hotkeyIsModifierOnly = d.object(forKey: "hotkeyIsModifierOnly") as? Bool ?? true
+        model = WhisperModel(rawValue: d.string(forKey: "model") ?? "small") ?? .small
+        language = d.string(forKey: "language") ?? "auto"
+        cleanupMode = CleanupMode(rawValue: d.string(forKey: "cleanupMode") ?? "rules") ?? .rules
+        tone = TonePreset(rawValue: d.string(forKey: "tone") ?? "casual") ?? .casual
+        ollamaModel = d.string(forKey: "ollamaModel") ?? "llama3.2:3b"
+        cloudProvider = d.string(forKey: "cloudProvider") ?? "openai"
+        vocabulary = (d.array(forKey: "vocabulary") as? [String]) ?? []
+        playSounds = d.object(forKey: "playSounds") as? Bool ?? true
+        if let data = d.data(forKey: "snippets"),
+           let decoded = try? JSONDecoder().decode([Snippet].self, from: data) {
+            snippets = decoded
+        } else {
+            snippets = []
+        }
+    }
+
+    private func save() {
+        defaults.set(Int(hotkeyKeyCode), forKey: "hotkeyKeyCode")
+        defaults.set(hotkeyIsModifierOnly, forKey: "hotkeyIsModifierOnly")
+        defaults.set(model.rawValue, forKey: "model")
+        defaults.set(language, forKey: "language")
+        defaults.set(cleanupMode.rawValue, forKey: "cleanupMode")
+        defaults.set(tone.rawValue, forKey: "tone")
+        defaults.set(ollamaModel, forKey: "ollamaModel")
+        defaults.set(cloudProvider, forKey: "cloudProvider")
+        defaults.set(vocabulary, forKey: "vocabulary")
+        defaults.set(playSounds, forKey: "playSounds")
+        if let data = try? JSONEncoder().encode(snippets) {
+            defaults.set(data, forKey: "snippets")
+        }
+    }
+}

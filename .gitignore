@@ -1,0 +1,18 @@
+.DS_Store
+.build/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+vendor/whisper.cpp/
+Resources/models/*.bin
+*.dmg
+.env
+
+# python
+python/.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.pyc
