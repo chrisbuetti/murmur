@@ -196,6 +196,7 @@ private struct KeyDropdown: View {
 
 private struct GeneralTab: View {
     @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var pipeline: DictationPipeline
     @State private var testText = ""
 
     var body: some View {
@@ -212,6 +213,8 @@ private struct GeneralTab: View {
             }
             SettingsSection(title: "Try it") {
                 Hint("Click into the box below, hold your push to talk key, say something, then release. Your words should appear here.")
+                ClickToRecordButton(pipeline: pipeline)
+                Hint("No key needed. Click to start, click again to stop. Handy over screen sharing or remote desktop, where the push to talk key does not forward to this Mac.")
                 TextEditor(text: $testText)
                     .font(Theme.Font.body(13))
                     .frame(height: 70)
@@ -254,6 +257,61 @@ private struct GeneralTab: View {
                 Hint("Murmur needs Microphone and Accessibility access. Grant both in System Settings, Privacy and Security.")
             }
         }
+    }
+}
+
+// A mouse only way to trigger dictation, for remote desktop and screen sharing
+// where the push to talk key never reaches this Mac. Click starts recording,
+// click again stops and transcribes. It drives the exact same pipeline the
+// hotkey does, so the result is identical.
+private struct ClickToRecordButton: View {
+    @ObservedObject var pipeline: DictationPipeline
+
+    private var isRecording: Bool { pipeline.state == .recording }
+    private var isBusy: Bool { pipeline.state == .transcribing }
+
+    private var title: String {
+        switch pipeline.state {
+        case .recording: return "Stop and transcribe"
+        case .transcribing: return "Transcribing..."
+        default: return "Click to record"
+        }
+    }
+
+    private var icon: String {
+        switch pipeline.state {
+        case .recording: return "stop.fill"
+        case .transcribing: return "hourglass"
+        default: return "mic.fill"
+        }
+    }
+
+    var body: some View {
+        Button {
+            if isRecording {
+                pipeline.end()
+            } else if !isBusy {
+                pipeline.begin()
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .semibold))
+                Text(title)
+                    .font(Theme.Font.body(13))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, Theme.Space.lg)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                    .fill(isRecording ? Color.red : Theme.Palette.indigo)
+                    .opacity(isBusy ? 0.6 : 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(isBusy)
     }
 }
 

@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.applicationIconImage = image
         }
 
+        setupMainMenu()
         setupStatusItem()
         setupHotkey()
         observeState()
@@ -60,6 +61,76 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // and Dock, so closing Settings should not quit the app.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    // Builds the top of screen menu bar (the "Murmur" menu next to the Apple
+    // logo, plus a standard Edit menu). Without this, a .regular app shows an
+    // empty default menu. The Edit menu matters because the settings window has
+    // text fields, and Cut/Copy/Paste/Select All need the standard responder
+    // actions wired to first responder (nil target) to work.
+    private func setupMainMenu() {
+        let mainMenu = NSMenu()
+
+        // App menu (title comes from the process name, shows as "Murmur").
+        let appMenuItem = NSMenuItem()
+        mainMenu.addItem(appMenuItem)
+        let appMenu = NSMenu()
+        appMenuItem.submenu = appMenu
+
+        appMenu.addItem(withTitle: "About Murmur",
+                        action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
+                        keyEquivalent: "")
+        appMenu.addItem(.separator())
+
+        let settingsItem = NSMenuItem(title: "Settings...",
+                                      action: #selector(openSettings),
+                                      keyEquivalent: ",")
+        settingsItem.target = self
+        appMenu.addItem(settingsItem)
+        appMenu.addItem(.separator())
+
+        let relaunchItem = NSMenuItem(title: "Relaunch Murmur",
+                                      action: #selector(relaunch),
+                                      keyEquivalent: "")
+        relaunchItem.target = self
+        appMenu.addItem(relaunchItem)
+        appMenu.addItem(.separator())
+
+        appMenu.addItem(withTitle: "Hide Murmur",
+                        action: #selector(NSApplication.hide(_:)),
+                        keyEquivalent: "h")
+        let hideOthers = NSMenuItem(title: "Hide Others",
+                                    action: #selector(NSApplication.hideOtherApplications(_:)),
+                                    keyEquivalent: "h")
+        hideOthers.keyEquivalentModifierMask = [.command, .option]
+        appMenu.addItem(hideOthers)
+        appMenu.addItem(withTitle: "Show All",
+                        action: #selector(NSApplication.unhideAllApplications(_:)),
+                        keyEquivalent: "")
+        appMenu.addItem(.separator())
+
+        let quitItem = NSMenuItem(title: "Quit Murmur",
+                                  action: #selector(quit),
+                                  keyEquivalent: "q")
+        quitItem.target = self
+        appMenu.addItem(quitItem)
+
+        // Edit menu so text editing shortcuts work in the settings fields.
+        let editMenuItem = NSMenuItem()
+        mainMenu.addItem(editMenuItem)
+        let editMenu = NSMenu(title: "Edit")
+        editMenuItem.submenu = editMenu
+        editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        editMenu.addItem(redo)
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+
+        NSApp.mainMenu = mainMenu
     }
 
     private func setupStatusItem() {
