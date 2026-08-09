@@ -1,53 +1,80 @@
 <div align="center">
 
+<img src="docs/assets/logo.png" alt="Murmur" width="128" height="128" />
+
 # Murmur
 
-**Free, local, open source voice to text for macOS.**
+### Free, local, open source voice to text for macOS
 
 Hold a key. Talk. Your words appear in whatever app you are using, cleaned up and ready.
 
-A free alternative to paid dictation apps. No subscription, no cloud, no word limits. Your audio never leaves your Mac.
+No subscription. No cloud. No word limits. Your audio never leaves your Mac.
+
+<br />
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-5C57A6.svg?style=flat-square)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-1B1C22?style=flat-square&logo=apple&logoColor=white)](https://www.apple.com/macos/)
+[![Swift](https://img.shields.io/badge/Swift-5.9-F05138?style=flat-square&logo=swift&logoColor=white)](https://swift.org)
+[![Whisper](https://img.shields.io/badge/powered%20by-whisper.cpp-3E9E55?style=flat-square)](https://github.com/ggerganov/whisper.cpp)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-5C57A6.svg?style=flat-square)](#contributing)
+
+<br />
+
+[**Features**](#features) · [**Install**](#install) · [**How it works**](#how-it-works) · [**Configuration**](#configuration) · [**FAQ**](#faq)
 
 </div>
 
----
+<br />
 
-## Table of contents
+<div align="center">
+  <img src="docs/assets/settings-general.png" alt="Murmur settings window" width="820" />
+</div>
 
-- [What is Murmur](#what-is-murmur)
-- [Why it exists](#why-it-exists)
-- [Features](#features)
-- [How it works](#how-it-works)
-- [Architecture](#architecture)
-- [Requirements](#requirements)
-- [Install](#install)
-  - [Build from source](#build-from-source)
-  - [Optional Python engine](#optional-python-engine)
-- [Configuration](#configuration)
-- [The Python engine (murmur-engine)](#the-python-engine-murmur-engine)
-- [Developer tools](#developer-tools)
-- [Permissions and privacy](#permissions-and-privacy)
-- [Project layout](#project-layout)
-- [Roadmap](#roadmap)
-- [Contributing](#contributing)
-- [FAQ](#faq)
-- [License](#license)
+<br />
 
 ---
 
 ## What is Murmur
 
-Murmur is a push to talk dictation app for macOS. You hold a global hotkey (right Option by default), speak, and release. Murmur records your voice, transcribes it locally with Whisper, cleans up the filler words and stutters, and types the finished text into whatever application is focused: your editor, a chat window, an email, a text field, anything.
+Murmur is a push to talk dictation app for macOS. You hold a global hotkey (Right Shift by default), speak, and release. Murmur records your voice, transcribes it locally with Whisper, cleans up the filler words and stutters, and types the finished text into whatever application is focused: your editor, a chat window, an email, a text field, anything.
 
 It is built to be a free, private, open source stand in for commercial dictation tools like Wispr Flow. Everything runs on your own machine by default. Nothing is uploaded, stored, or sold.
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 🔒 Private by default
+Transcription runs offline with whisper.cpp. Audio is processed in memory and discarded. Nothing touches a server.
+
+</td>
+<td width="33%" valign="top">
+
+### ⚡ Push to talk
+Hold a hotkey, speak, release. The cleaned up text is typed straight into the app you are already in.
+
+</td>
+<td width="33%" valign="top">
+
+### 🆓 Free forever
+No subscription, no word cap, no account. MIT licensed. Fork it, ship it, make it yours.
+
+</td>
+</tr>
+</table>
+
+---
 
 ## Why it exists
 
 Good dictation should not cost a monthly subscription, and it should not require shipping your voice to someone else's servers. Whisper is excellent and runs comfortably on a modern Mac. Murmur wraps it in the ergonomics that make dictation actually usable day to day: a global hotkey, automatic typing into any app, and a cleanup pass so what lands on screen reads like writing instead of a raw transcript.
 
+---
+
 ## Features
 
 - **Push to talk dictation.** Hold a hotkey, speak, release. Text appears in the focused app.
+- **Click to record.** No key needed. Click to start, click again to stop. Handy over screen sharing or remote desktop where the push to talk key does not forward to your Mac.
 - **Fully local transcription.** Powered by [whisper.cpp](https://github.com/ggerganov/whisper.cpp) running offline. Pick your model size (tiny through large v3) to trade speed against accuracy.
 - **AI cleanup, four ways.** Remove "um" and "uh", collapse doubled words, fix punctuation and grammar:
   - **Off:** type the raw transcript verbatim.
@@ -57,19 +84,39 @@ Good dictation should not cost a monthly subscription, and it should not require
 - **Tone control.** Raw, casual, or formal output styles.
 - **Custom vocabulary.** Teach Murmur your names, jargon, and acronyms so they are spelled correctly.
 - **Snippets.** Say a trigger phrase and expand it into canned text (emails, addresses, bios).
-- **Menu bar app.** Lives quietly in the menu bar with a tabbed settings window. No dock icon.
+- **Menu bar app.** Lives quietly in the menu bar with a tabbed settings window.
 - **Guided setup, no terminal.** First launch onboarding grants permissions and downloads a model with a progress bar. In app model management lets you add or remove models any time.
 - **Optional Python engine.** Flip a switch to route transcription through a local [faster-whisper](https://github.com/SYSTRAN/faster-whisper) FastAPI service for more speed and accuracy. Falls back to native automatically if it is not running.
 - **Privacy first.** Audio is processed in memory and discarded. Nothing is stored on any server.
 
+---
+
 ## How it works
 
-1. **Hotkey.** A `CGEvent` tap watches for your dictation key globally, even while another app is focused. Default binding: hold right Option.
+<div align="center">
+
+```mermaid
+flowchart LR
+    A[Hold hotkey] --> B[Record mic<br/>16kHz mono]
+    B --> C{Engine}
+    C -->|native| D[whisper.cpp]
+    C -->|optional| E[faster-whisper<br/>Python sidecar]
+    D --> F[Cleanup]
+    E --> F
+    F --> G[Expand snippets]
+    G --> H[Paste into<br/>focused app]
+```
+
+</div>
+
+1. **Hotkey.** A `CGEvent` tap watches for your dictation key globally, even while another app is focused. Default binding: hold Right Shift.
 2. **Record.** On key down, `AVAudioEngine` captures the microphone and converts it to the 16 kHz mono float32 audio Whisper expects.
 3. **Transcribe.** On key up, the audio goes to your chosen engine (native whisper.cpp, or the optional Python sidecar).
 4. **Clean up.** The raw transcript passes through the cleanup tier you selected.
 5. **Expand snippets.** Spoken triggers are swapped for their canned text.
 6. **Type.** The result is placed on the pasteboard and pasted into the focused app via a synthesized Cmd V, then your previous clipboard is restored.
+
+---
 
 ## Architecture
 
@@ -96,6 +143,8 @@ Murmur is two cooperating parts: a native Swift client and an optional Python en
 
 Full detail, including the reasoning behind the sidecar split, is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
+---
+
 ## Requirements
 
 - macOS 13 (Ventura) or later
@@ -104,6 +153,8 @@ Full detail, including the reasoning behind the sidecar split, is in [ARCHITECTU
 - Microphone access and Accessibility permission (needed to type into other apps)
 - For the local LLM cleanup option: [Ollama](https://ollama.com) with a small model pulled, for example `ollama pull llama3.2:3b`
 - For the optional Python engine: Python 3.10+ and [uv](https://github.com/astral-sh/uv) (or pip)
+
+---
 
 ## Install
 
@@ -140,6 +191,16 @@ open build/Murmur.app
 
 Double clicking `build/Murmur.app` (or opening it as above) launches the app, shows the menu bar icon, and pops up the first run wizard that grants permissions and downloads a model. Models are stored in `~/Library/Application Support/Murmur/models`.
 
+#### Persistent permissions across rebuilds
+
+macOS ties Accessibility and Microphone grants to a code signing identity. If you rebuild often, run this once to create a stable self signed identity so your grants survive rebuilds:
+
+```bash
+./scripts/make_signing_cert.sh   # asks for your password once
+```
+
+After that, `./scripts/build_app.sh` signs every build with the same identity, so you grant permissions a single time.
+
 To make a shareable disk image for other people:
 
 ```bash
@@ -170,14 +231,15 @@ To remove Murmur completely (app, settings, downloaded models, permission grants
 
 This is also the clean way to reset before a fresh reinstall. After it runs, if a stale "Murmur" row remains in System Settings, Privacy and Security, Accessibility or Microphone, select it and click the minus button.
 
-## Configuration
+---
 
+## Configuration
 
 Everything lives in the menu bar Settings window:
 
 | Tab | What you control |
 |---|---|
-| **General** | Hotkey binding, start/stop sounds, permission reminders |
+| **General** | Hotkey binding, click to record, start/stop sounds, permission reminders |
 | **Engine** | Native vs Python engine, Whisper model size, language |
 | **Cleanup** | Cleanup mode (off / rules / local LLM / cloud), tone, Ollama model, cloud provider and key |
 | **Vocabulary** | Words, names, and acronyms to spell correctly |
@@ -194,6 +256,8 @@ Settings persist in `UserDefaults`. Cloud API keys are stored in the macOS Keych
 | small | ~500 MB | Balanced default |
 | medium | ~1.5 GB | More accurate |
 | large v3 | ~3 GB | Best quality, heaviest |
+
+---
 
 ## The Python engine (murmur-engine)
 
@@ -218,6 +282,8 @@ Configuration is environment driven:
 
 The package is fully typed (mypy strict), linted and formatted (ruff), and tested (pytest, with the API stubbed so the suite needs no model download). GitHub Actions runs the full matrix across Python 3.10, 3.11, and 3.12. See [python/README.md](python/README.md) for details.
 
+---
+
 ## Developer tools
 
 Two command line tools ship with the Python package (they never ship inside the `.app`):
@@ -233,12 +299,16 @@ murmur-benchmark data/ --models tiny base small
 
 The benchmark expects a folder of audio files, each with a sibling `.txt` reference transcript sharing the same stem. It prints a table of real time factor (processing time over audio duration; lower is faster) and word error rate (lower is more accurate) so you can pick the right model for your hardware.
 
+---
+
 ## Permissions and privacy
 
 - **Microphone.** Used only while you hold the hotkey. Audio is buffered in memory and discarded after transcription.
 - **Accessibility.** Required so Murmur can type into other apps. This is the same permission text expanders and clipboard tools use.
 - **No telemetry.** Murmur makes no network calls unless you explicitly choose the cloud cleanup option, in which case only the transcript text (never audio) goes to the provider you selected, using your own key.
 - **Keys stay local.** Cloud API keys live in the macOS Keychain.
+
+---
 
 ## Project layout
 
@@ -247,6 +317,7 @@ murmur/
   Package.swift                 Swift Package manifest
   Resources/
     Info.plist                  menu bar app config, permission strings
+    icon/                       app + menu bar icons
     models/                     whisper.cpp model(s), created by setup.sh
   Sources/Murmur/
     MurmurApp.swift             app entry (SwiftUI Settings scene)
@@ -269,26 +340,38 @@ murmur/
     UI/
       SettingsView.swift        tabbed SwiftUI settings window
       OnboardingView.swift      first launch setup wizard
+      Theme.swift               warm paper palette + type scale
   python/
     pyproject.toml              packaging, ruff, mypy, pytest config
     src/murmur_engine/          the FastAPI engine + tools
     tests/                      pytest suite
   scripts/
     setup.sh                    build whisper.cpp + download a model
+    build_app.sh                assemble and sign Murmur.app
+    make_signing_cert.sh        stable self signed identity (persistent grants)
+    make_dmg.sh                 shareable disk image
+    uninstall.sh                full removal
+  docs/assets/                  logo + screenshots
   .github/workflows/python.yml  CI: ruff, mypy, pytest across 3.10 to 3.12
   ARCHITECTURE.md               deeper design writeup
 ```
+
+---
 
 ## Roadmap
 
 - [x] Guided first launch onboarding (permissions + model download, no terminal)
 - [x] In app model management with download progress
+- [x] Click to record mode for screen sharing and remote desktop
+- [x] Warm sidebar settings redesign
 - [ ] Notarized `.dmg` on the Releases page
 - [ ] Recording HUD overlay (waveform while you speak)
 - [ ] Per app style profiles (formal in email, casual in chat)
 - [ ] Streaming transcription for near instant output
 - [ ] Link libwhisper directly instead of shelling out to the CLI
 - [ ] Bundle and auto launch the Python engine as an opt in helper
+
+---
 
 ## Contributing
 
@@ -299,23 +382,52 @@ cd python
 pytest && ruff check . && ruff format --check . && mypy src
 ```
 
+---
+
 ## FAQ
 
-**Does my audio go to the cloud?**
+<details>
+<summary><strong>Does my audio go to the cloud?</strong></summary>
+
 No. Transcription is local by default. The only optional network call is the cloud cleanup mode, which sends transcript text (never audio) to a provider using your own key.
+</details>
 
-**Do I need Python?**
+<details>
+<summary><strong>Do I need Python?</strong></summary>
+
 No. The app is fully native. Python is an optional engine for people who want faster-whisper.
+</details>
 
-**Which model should I use?**
+<details>
+<summary><strong>Which model should I use?</strong></summary>
+
 Start with `small`. Move to `medium` or `large v3` if you need better accuracy on accents or messy audio, or drop to `tiny`/`base` if you want maximum speed on clean English.
+</details>
 
-**Why does it need Accessibility permission?**
+<details>
+<summary><strong>Why does it need Accessibility permission?</strong></summary>
+
 To type the transcribed text into whatever app you are focused on. Without it, Murmur can transcribe but cannot insert the result.
+</details>
 
-**It typed nothing.**
-Make sure both Microphone and Accessibility permissions are granted, and that you held the hotkey for at least half a second. Very short taps are ignored on purpose.
+<details>
+<summary><strong>It typed nothing.</strong></summary>
+
+Make sure both Microphone and Accessibility permissions are granted, and that you held the hotkey for at least half a second. Very short taps are ignored on purpose. If you rebuilt the app, re grant Accessibility (or run `./scripts/make_signing_cert.sh` once so grants persist).
+</details>
+
+---
 
 ## License
 
+<div align="center">
+
 MIT. See [LICENSE](LICENSE). Use it, fork it, ship it.
+
+<br />
+
+**Made for everyone who thinks good dictation should be free.**
+
+<sub>Built with <a href="https://github.com/ggerganov/whisper.cpp">whisper.cpp</a> · <a href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> · <a href="https://swift.org">Swift</a> · <a href="https://ollama.com">Ollama</a></sub>
+
+</div>
