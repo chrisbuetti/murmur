@@ -158,7 +158,20 @@ Full detail, including the reasoning behind the sidecar split, is in [ARCHITECTU
 
 ## Install
 
-> A prebuilt `.dmg` will be published on the Releases page once notarized. For now, build from source.
+### Download the app
+
+Grab the latest **Murmur.dmg** from the [Releases page](https://github.com/chrisbuetti/murmur/releases/latest), open it, and drag Murmur to Applications.
+
+Because Murmur is not notarized (that needs a paid Apple Developer account), macOS Gatekeeper blocks it on first open. This is a one time step:
+
+- **Right click** Murmur in Applications, choose **Open**, then **Open** again in the dialog. macOS remembers the choice after that.
+- Or clear the quarantine flag from Terminal:
+
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/Murmur.app
+  ```
+
+Prefer to build it yourself instead? Read on.
 
 ### First run is UI based
 
