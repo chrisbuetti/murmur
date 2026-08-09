@@ -1,0 +1,58 @@
+name: Release
+
+# Build the Murmur.app, package it into a dmg, and publish a GitHub Release
+# whenever you push a version tag like v0.5.0. To cut a release:
+#
+#   git tag v0.5.0
+#   git push origin v0.5.0
+#
+# The workflow does the rest. It also runs on manual dispatch for testing.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install cmake
+        run: brew install cmake
+
+      - name: Build whisper.cpp binary
+        run: ./scripts/setup.sh
+
+      - name: Build Murmur.app
+        run: ./scripts/build_app.sh --no-launch
+
+      - name: Package dmg
+        run: ./scripts/make_dmg.sh
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/Murmur.dmg
+          name: Murmur ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            Free local voice to text for macOS.
+
+            ## Install
+            1. Download **Murmur.dmg** below.
+            2. Open it and drag **Murmur** to Applications.
+            3. Because this build is not notarized, macOS will block it on first open.
+               Right click Murmur in Applications, choose **Open**, then **Open** again.
+               (Or run `xattr -dr com.apple.quarantine /Applications/Murmur.app` in Terminal.)
+            4. The first run wizard grants Microphone and Accessibility permission and
+               downloads a Whisper model.
+            5. Hold **Right Shift**, speak, release. Your words are typed into the focused app.
+
+            Requires macOS 13 (Ventura) or later.
