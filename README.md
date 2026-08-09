@@ -97,14 +97,14 @@ Good dictation should not cost a monthly subscription, and it should not require
 
 ```mermaid
 flowchart LR
-    A[Hold hotkey] --> B[Record mic<br/>16kHz mono]
+    A[Hold hotkey] --> B[Record mic 16kHz mono]
     B --> C{Engine}
     C -->|native| D[whisper.cpp]
-    C -->|optional| E[faster-whisper<br/>Python sidecar]
+    C -->|optional| E[faster-whisper sidecar]
     D --> F[Cleanup]
     E --> F
     F --> G[Expand snippets]
-    G --> H[Paste into<br/>focused app]
+    G --> H[Paste into focused app]
 ```
 
 </div>
