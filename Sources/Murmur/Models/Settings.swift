@@ -50,6 +50,39 @@ enum WhisperModel: String, CaseIterable, Codable, Identifiable {
         case .largeV3: return "Large v3 (best, ~3GB)"
         }
     }
+
+    /// Short display name for redesigned rows ("Tiny", "Large v3").
+    var shortName: String {
+        switch self {
+        case .tiny: return "Tiny"
+        case .base: return "Base"
+        case .small: return "Small"
+        case .medium: return "Medium"
+        case .largeV3: return "Large v3"
+        }
+    }
+
+    /// A size and speed hint shown on the right of a row.
+    var sizeHint: String {
+        switch self {
+        case .tiny: return "fastest · ~75 MB"
+        case .base: return "~145 MB"
+        case .small: return "balanced · ~500 MB"
+        case .medium: return "~1.5 GB"
+        case .largeV3: return "best · ~3 GB"
+        }
+    }
+
+    /// Approximate on disk size in MB, for download progress display.
+    var approxMB: Int {
+        switch self {
+        case .tiny: return 75
+        case .base: return 145
+        case .small: return 500
+        case .medium: return 1500
+        case .largeV3: return 3000
+        }
+    }
 }
 
 struct Snippet: Codable, Identifiable, Equatable {
@@ -59,8 +92,7 @@ struct Snippet: Codable, Identifiable, Equatable {
 }
 
 final class AppSettings: ObservableObject {
-    @Published var hotkeyKeyCode: UInt16 { didSet { save() } }
-    @Published var hotkeyIsModifierOnly: Bool { didSet { save() } }
+    @Published var pushToTalkKey: PushToTalkKey { didSet { save() } }
     @Published var model: WhisperModel { didSet { save() } }
     @Published var language: String { didSet { save() } }   // "auto" or ISO code
     @Published var cleanupMode: CleanupMode { didSet { save() } }
@@ -70,6 +102,7 @@ final class AppSettings: ObservableObject {
     @Published var vocabulary: [String] { didSet { save() } }
     @Published var snippets: [Snippet] { didSet { save() } }
     @Published var playSounds: Bool { didSet { save() } }
+    @Published var alwaysShowIndicator: Bool { didSet { save() } }
 
     // Cloud API keys live in the Keychain, not UserDefaults. See KeychainStore.
 
@@ -77,9 +110,7 @@ final class AppSettings: ObservableObject {
 
     init() {
         let d = UserDefaults.standard
-        // 61 is the key code for right Option on macOS.
-        hotkeyKeyCode = UInt16(d.object(forKey: "hotkeyKeyCode") as? Int ?? 61)
-        hotkeyIsModifierOnly = d.object(forKey: "hotkeyIsModifierOnly") as? Bool ?? true
+        pushToTalkKey = PushToTalkKey(rawValue: d.string(forKey: "pushToTalkKey") ?? "rightOption") ?? .rightOption
         model = WhisperModel(rawValue: d.string(forKey: "model") ?? "small") ?? .small
         language = d.string(forKey: "language") ?? "auto"
         cleanupMode = CleanupMode(rawValue: d.string(forKey: "cleanupMode") ?? "rules") ?? .rules
@@ -88,6 +119,10 @@ final class AppSettings: ObservableObject {
         cloudProvider = d.string(forKey: "cloudProvider") ?? "openai"
         vocabulary = (d.array(forKey: "vocabulary") as? [String]) ?? []
         playSounds = d.object(forKey: "playSounds") as? Bool ?? true
+        // Default off: the pill only appears while recording or transcribing, so
+        // it is not sitting on screen when idle. Users who want an always visible
+        // ready indicator can turn it on in Settings.
+        alwaysShowIndicator = d.object(forKey: "alwaysShowIndicator") as? Bool ?? false
         if let data = d.data(forKey: "snippets"),
            let decoded = try? JSONDecoder().decode([Snippet].self, from: data) {
             snippets = decoded
@@ -97,8 +132,7 @@ final class AppSettings: ObservableObject {
     }
 
     private func save() {
-        defaults.set(Int(hotkeyKeyCode), forKey: "hotkeyKeyCode")
-        defaults.set(hotkeyIsModifierOnly, forKey: "hotkeyIsModifierOnly")
+        defaults.set(pushToTalkKey.rawValue, forKey: "pushToTalkKey")
         defaults.set(model.rawValue, forKey: "model")
         defaults.set(language, forKey: "language")
         defaults.set(cleanupMode.rawValue, forKey: "cleanupMode")
@@ -107,6 +141,7 @@ final class AppSettings: ObservableObject {
         defaults.set(cloudProvider, forKey: "cloudProvider")
         defaults.set(vocabulary, forKey: "vocabulary")
         defaults.set(playSounds, forKey: "playSounds")
+        defaults.set(alwaysShowIndicator, forKey: "alwaysShowIndicator")
         if let data = try? JSONEncoder().encode(snippets) {
             defaults.set(data, forKey: "snippets")
         }

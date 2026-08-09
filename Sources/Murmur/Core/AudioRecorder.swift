@@ -18,6 +18,10 @@ final class AudioRecorder {
     private(set) var samples: [Float] = []
     private(set) var isRecording = false
 
+    /// Called on the main queue with a normalized 0...1 audio level, roughly ten
+    /// times a second, so the recording HUD waveform can react to the voice.
+    var onLevel: ((Float) -> Void)?
+
     /// Ask for mic permission up front so the first dictation is not delayed.
     static func requestPermission(_ completion: @escaping (Bool) -> Void) {
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
@@ -32,29 +36,58 @@ final class AudioRecorder {
         }
     }
 
+    enum RecorderError: Error, LocalizedError {
+        case noInput
+        var errorDescription: String? {
+            switch self {
+            case .noInput: return "No microphone input available. Check your mic and its permission."
+            }
+        }
+    }
+
     func start() throws {
         guard !isRecording else { return }
         samples.removeAll(keepingCapacity: true)
 
         let input = engine.inputNode
-        let inputFormat = input.outputFormat(forBus: 0)
+        let inputFormat = input.inputFormat(forBus: 0)
+
+        // Guard against an invalid input format (0 channels or 0 sample rate),
+        // which happens right after a permission grant or when no mic is ready.
+        // Calling installTap with such a format throws an uncatchable Objective-C
+        // exception that would crash the app, so we bail cleanly instead.
+        guard inputFormat.channelCount > 0, inputFormat.sampleRate > 0 else {
+            throw RecorderError.noInput
+        }
+
         converter = AVAudioConverter(from: inputFormat, to: targetFormat)
 
-        input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [weak self] buffer, _ in
+        // Defensively remove any existing tap before installing. Installing a tap
+        // when one already exists (e.g. after a prior incomplete stop) throws.
+        input.removeTap(onBus: 0)
+
+        // Pass nil so the tap uses the input node's native format. This is more
+        // robust than forcing a format the node may not support.
+        input.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, _ in
             self?.append(buffer)
         }
 
         engine.prepare()
-        try engine.start()
+        do {
+            try engine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            throw error
+        }
         isRecording = true
     }
 
     /// Stops recording and returns the captured 16 kHz mono samples.
     func stop() -> [Float] {
         guard isRecording else { return samples }
+        isRecording = false
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
-        isRecording = false
         return samples
     }
 
@@ -82,5 +115,15 @@ final class AudioRecorder {
         guard let ch = out.floatChannelData?[0] else { return }
         let count = Int(out.frameLength)
         samples.append(contentsOf: UnsafeBufferPointer(start: ch, count: count))
+
+        // Compute an RMS level for the HUD waveform.
+        if let onLevel, count > 0 {
+            var sumSquares: Float = 0
+            for i in 0..<count { sumSquares += ch[i] * ch[i] }
+            let rms = (sumSquares / Float(count)).squareRoot()
+            // Map RMS to a lively 0...1 range (voice rarely hits 1.0 raw).
+            let level = min(1, rms * 8)
+            DispatchQueue.main.async { onLevel(level) }
+        }
     }
 }
