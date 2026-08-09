@@ -296,8 +296,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let hosting = NSHostingController(rootView: root)
         let window = NSWindow(contentViewController: hosting)
         window.title = "Murmur Settings"
-        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.isReleasedWhenClosed = false
+        window.setContentSize(NSSize(width: 1120, height: 860))
+        window.minSize = NSSize(width: 1040, height: 780)
         window.center()
         settingsWindow = window
 

@@ -12,24 +12,41 @@ struct SettingsView: View {
     @State private var tab: SettingsTab = .general
 
     var body: some View {
-        VStack(spacing: 0) {
-            SettingsTabBar(selection: $tab)
+        HStack(spacing: 0) {
+            SettingsSidebar(selection: $tab)
             Divider().overlay(Theme.Palette.hairline)
-            ScrollView {
-                Group {
-                    switch tab {
-                    case .general: GeneralTab()
-                    case .engine: EngineTab()
-                    case .cleanup: CleanupTab()
-                    case .vocabulary: VocabularyTab()
-                    case .snippets: SnippetsTab()
-                    }
+            // Content column: a page header, then the scrollable tab content.
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(tab.title)
+                        .font(Theme.Font.display(24))
+                        .foregroundStyle(Theme.Palette.ink)
+                    Spacer()
                 }
-                .padding(Theme.Space.xl)
+                .padding(.horizontal, Theme.Space.xxl)
+                .padding(.top, Theme.Space.xxl)
+                .padding(.bottom, Theme.Space.lg)
+
+                ScrollView {
+                    Group {
+                        switch tab {
+                        case .general: GeneralTab()
+                        case .engine: EngineTab()
+                        case .cleanup: CleanupTab()
+                        case .vocabulary: VocabularyTab()
+                        case .snippets: SnippetsTab()
+                        }
+                    }
+                    .padding(.horizontal, Theme.Space.xxl)
+                    .padding(.bottom, Theme.Space.xxl)
+                    .frame(maxWidth: 720, alignment: .leading)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Theme.Palette.surface)
         }
-        .frame(width: 560, height: 460)
-        .background(Theme.Palette.surface)
+        .frame(minWidth: 1040, idealWidth: 1160, maxWidth: .infinity, minHeight: 780, idealHeight: 880, maxHeight: .infinity)
+        .background(Theme.Palette.windowTint)
     }
 }
 
@@ -48,35 +65,89 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     }
 }
 
-private struct SettingsTabBar: View {
+// Left sidebar navigation, Wispr Flow style: the app wordmark up top (a small
+// waveform bar glyph plus the name), a vertical stack of tab rows with a soft warm
+// pill on the selected row, and a footer that shows the live listening status and
+// the version line.
+private struct SettingsSidebar: View {
     @Binding var selection: SettingsTab
+    @EnvironmentObject var settings: AppSettings
+
     var body: some View {
-        HStack(spacing: 4) {
+        VStack(alignment: .leading, spacing: 1) {
+            // Wordmark: five little bars like an equalizer, then the name.
+            HStack(spacing: 9) {
+                HStack(alignment: .center, spacing: 2) {
+                    ForEach([0.5, 0.85, 0.4, 1.0, 0.6], id: \.self) { h in
+                        RoundedRectangle(cornerRadius: 1, style: .continuous)
+                            .fill(Theme.Palette.indigo)
+                            .frame(width: 2.5, height: 16 * h)
+                    }
+                }
+                .frame(height: 18)
+                Text("Murmur")
+                    .font(.system(size: 16, weight: .semibold))
+                    .tracking(-0.2)
+                    .foregroundStyle(Theme.Palette.ink)
+            }
+            .padding(.horizontal, Theme.Space.md)
+            .padding(.top, Theme.Space.xl)
+            .padding(.bottom, Theme.Space.lg)
+
             ForEach(SettingsTab.allCases) { t in
                 Button {
                     selection = t
                 } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: t.icon).font(.system(size: 15, weight: .medium))
-                        Text(t.title).font(Theme.Font.label(11))
+                    HStack(spacing: 11) {
+                        Image(systemName: t.icon)
+                            .font(.system(size: 14, weight: .medium))
+                            .frame(width: 20)
+                        Text(t.title)
+                            .font(.system(size: 13, weight: selection == t ? .semibold : .regular))
+                        Spacer(minLength: 0)
                     }
-                    .foregroundStyle(selection == t ? Theme.Palette.indigo : Theme.Palette.inkMuted)
+                    .foregroundStyle(selection == t ? Theme.Palette.indigo : Theme.Palette.inkSoft)
                     .padding(.horizontal, Theme.Space.md)
-                    .padding(.vertical, Theme.Space.sm)
+                    .padding(.vertical, 9)
                     .background(
                         RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
-                            .fill(selection == t ? Theme.Palette.indigoTint : .clear)
+                            .fill(selection == t ? Theme.Palette.selectedPill : .clear)
                     )
                 }
                 .buttonStyle(.plain)
             }
+
             Spacer()
+
+            // Footer: live listening status + version line.
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(Theme.Palette.success)
+                        .frame(width: 6, height: 6)
+                    Text("Listening for \(settings.pushToTalkKey.label)")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.Palette.inkMuted)
+                        .lineLimit(1)
+                }
+                Text("v0.4.2 · MIT · source")
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(Theme.Palette.inkFaint)
+            }
+            .padding(.horizontal, Theme.Space.md)
+            .padding(.vertical, Theme.Space.lg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .top) {
+                Rectangle().fill(Theme.Palette.hairline).frame(height: 0.5)
+            }
         }
-        .padding(.horizontal, Theme.Space.md)
-        .padding(.vertical, Theme.Space.sm)
-        .background(Theme.Palette.surfaceRaised)
+        .padding(.horizontal, Theme.Space.sm)
+        .frame(width: 240)
+        .frame(maxHeight: .infinity)
+        .background(Theme.Palette.sidebar)
     }
 }
+
 
 // MARK: Building blocks
 
@@ -227,6 +298,18 @@ private struct GeneralTab: View {
                                     .strokeBorder(Theme.Palette.hairline)
                             )
                     )
+                    // The click to record button drives the pipeline but the
+                    // transcript is auto typed into whatever app has focus, which
+                    // is usually not this box. Mirror the latest transcript here so
+                    // the TRY IT preview actually shows the result.
+                    .onChange(of: pipeline.lastTranscript) { newValue in
+                        guard !newValue.isEmpty else { return }
+                        if testText.isEmpty {
+                            testText = newValue
+                        } else {
+                            testText += (testText.hasSuffix(" ") ? "" : " ") + newValue
+                        }
+                    }
                 HStack {
                     if testText.isEmpty {
                         Text("Nothing yet. Try dictating.")

@@ -3,10 +3,15 @@ import AppKit
 import Carbon.HIToolbox
 
 // Global push to talk hotkey. Uses a CGEvent tap so we can detect the chosen key
-// being held and released even while another app is focused. The user picks which
-// modifier key to hold (right Option by default) from Settings.
+// being held and released even while another app is focused. Requires
+// Accessibility permission (same permission we need to type into apps).
 //
-// Requires Accessibility permission (same permission we need to type into apps).
+// Robustness notes learned the hard way:
+//  - macOS can silently DISABLE an event tap (timeout, user input, or when the
+//    process is slow to service it). We listen for the disable events AND run a
+//    heartbeat timer that re-enables the tap, so it never goes permanently dead.
+//  - We keep the tap on a dedicated background run loop thread so a busy main
+//    thread (transcription, UI) cannot starve event delivery.
 
 final class HotkeyManager {
     var onKeyDown: (() -> Void)?
@@ -14,8 +19,9 @@ final class HotkeyManager {
 
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
+    private var tapThread: Thread?
+    private var heartbeat: Timer?
     private var isDown = false
-
     private var key: PushToTalkKey
 
     init(key: PushToTalkKey) {
@@ -24,19 +30,46 @@ final class HotkeyManager {
 
     func update(key: PushToTalkKey) {
         self.key = key
-        // Reset so a mode change does not leave us stuck mid press.
         isDown = false
     }
 
-    /// Starts the global key tap. Returns false if the tap could not be created,
-    /// which almost always means Accessibility permission is missing.
     @discardableResult
     func start() -> Bool {
+        // Spin up a dedicated thread that owns the tap and its run loop, so a busy
+        // main thread (transcription, UI) cannot starve event delivery.
+        let thread = Thread { [weak self] in
+            guard let self else { return }
+            guard self.installTap() else {
+                NSLog("Murmur: failed to install hotkey tap (Accessibility not granted?)")
+                return
+            }
+            // Heartbeat: re-enable the tap if macOS disabled it.
+            let hb = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
+                guard let self, let tap = self.eventTap else { return }
+                if !CGEvent.tapIsEnabled(tap: tap) {
+                    CGEvent.tapEnable(tap: tap, enable: true)
+                }
+            }
+            CFRunLoopAddTimer(CFRunLoopGetCurrent(), hb, .commonModes)
+            self.heartbeat = hb
+            CFRunLoopRun()
+        }
+        thread.name = "com.murmur.hotkey"
+        thread.start()
+        tapThread = thread
+        return true
+    }
+
+    private func installTap() -> Bool {
         let mask = (1 << CGEventType.flagsChanged.rawValue)
 
         let callback: CGEventTapCallBack = { _, type, event, refcon in
             guard let refcon else { return Unmanaged.passUnretained(event) }
             let manager = Unmanaged<HotkeyManager>.fromOpaque(refcon).takeUnretainedValue()
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                if let tap = manager.eventTap { CGEvent.tapEnable(tap: tap, enable: true) }
+                return Unmanaged.passUnretained(event)
+            }
             manager.handle(type: type, event: event)
             return Unmanaged.passUnretained(event)
         }

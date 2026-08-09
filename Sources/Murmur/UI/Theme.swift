@@ -10,30 +10,33 @@ enum Theme {
     // MARK: Palette
 
     enum Palette {
-        // Dusty indigo, the primary accent.
-        static let indigo = Color(hex: 0x6C6FAA)
-        static let indigoDeep = Color(hex: 0x5B5E96)
-        static let indigoSoft = Color(hex: 0xA5A8DA)
-        static let indigoTint = Color(hex: 0xEDEDF6)
+        // Indigo accent, tuned to the warm paper redesign.
+        static let indigo = Color(hex: 0x5C57A6)
+        static let indigoDeep = Color(hex: 0x423E85)
+        static let indigoSoft = Color(hex: 0xC4C1DC)
+        static let indigoTint = Color(hex: 0xE4E2EE)
 
-        // Ink (text) ramp.
-        static let ink = Color(hex: 0x22242B)
-        static let inkSoft = Color(hex: 0x3C3F49)
-        static let inkMuted = Color(hex: 0x6E7382)
-        static let inkFaint = Color(hex: 0x9498A3)
+        // Ink (text) ramp, warm near black.
+        static let ink = Color(hex: 0x23211E)
+        static let inkSoft = Color(hex: 0x3B3833)
+        static let inkMuted = Color(hex: 0x7C776F)
+        static let inkFaint = Color(hex: 0x9A948B)
 
-        // Neutrals for surfaces and hairlines.
-        static let surface = Color(hex: 0xFBFBFD)
-        static let surfaceRaised = Color.white
-        static let card = Color(hex: 0xF5F5F8)
-        static let hairline = Color(hex: 0xE4E4EA)
-        static let hairlineSoft = Color(hex: 0xECECF1)
+        // Warm paper neutrals for surfaces and hairlines.
+        static let surface = Color(hex: 0xFBFAF8)      // content background
+        static let surfaceRaised = Color(hex: 0xFAF9F6) // cards
+        static let sidebar = Color(hex: 0xF7F6F3)       // sidebar background
+        static let windowTint = Color(hex: 0xE8E5DF)    // outer window tint
+        static let card = Color(hex: 0xF1EFEB)
+        static let selectedPill = Color(hex: 0xE7E3DC)  // selected sidebar row
+        static let hairline = Color(hex: 0xDCD8D1)
+        static let hairlineSoft = Color(hex: 0xEAE7E0)
 
         // Semantic.
-        static let success = Color(hex: 0x3E9B6C)
-        static let successTint = Color(hex: 0xEEF7F1)
-        static let warning = Color(hex: 0xF0736A)
-        static let warningTint = Color(hex: 0xFBEEEC)
+        static let success = Color(hex: 0x3E9E55)
+        static let successTint = Color(hex: 0xD3E5D8)
+        static let warning = Color(hex: 0xF0655A)
+        static let warningTint = Color(hex: 0xF7E7E4)
 
         // Dark mode surfaces.
         static let darkBase = Color(hex: 0x1B1C22)

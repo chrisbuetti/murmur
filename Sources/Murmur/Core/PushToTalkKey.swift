@@ -76,10 +76,30 @@ enum PushToTalkKey: String, CaseIterable, Codable, Identifiable {
     /// Is this key currently held, given a flagsChanged event?
     func isHeld(in event: CGEvent) -> Bool {
         let flags = event.flags
+        // The modifier family must be active (e.g. Shift for a shift key).
         guard flags.contains(flagMask) else { return false }
         // Fn: the family flag alone is enough.
         guard let bit = deviceBit else { return true }
-        // For modifiers, also confirm the correct left/right device bit is set.
-        return (flags.rawValue & bit) == bit
+        // Prefer the exact left/right device bit so we can tell them apart.
+        if (flags.rawValue & bit) == bit { return true }
+        // Fallback: some keyboards/apps do not report the device dependent
+        // left/right bit reliably. If NO device bit for this family is present at
+        // all, accept the press so the key is not silently dead. This slightly
+        // relaxes left/right precision in exchange for robustness.
+        let familyBits = PushToTalkKey.deviceBits(for: flagMask)
+        let anyDeviceBitSet = familyBits.contains { (flags.rawValue & $0) == $0 }
+        return !anyDeviceBitSet
+    }
+
+    // All known left/right device bits for a given modifier family, used to decide
+    // whether the OS reported a specific side at all.
+    private static func deviceBits(for mask: CGEventFlags) -> [UInt64] {
+        switch mask {
+        case .maskShift:     return [0x0002, 0x0004]        // L/R shift
+        case .maskControl:   return [0x0001, 0x2000]        // L/R control
+        case .maskAlternate: return [0x0020, 0x0040]        // L/R option
+        case .maskCommand:   return [0x0008, 0x0010]        // L/R command
+        default:             return []
+        }
     }
 }

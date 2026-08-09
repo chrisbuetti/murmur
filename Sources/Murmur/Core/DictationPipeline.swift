@@ -25,6 +25,15 @@ final class DictationPipeline: ObservableObject {
     @Published private(set) var audioLevel: Float = 0
 
     private let recorder = AudioRecorder()
+    // The app that was frontmost when recording began. We paste into THIS app,
+    // not whatever is frontmost at paste time (which may be Murmur if its window
+    // is open). Captured at begin() before Murmur can take focus.
+    private var targetApp: NSRunningApplication?
+    // Continuously updated to the most recent NON Murmur app to hold focus. This
+    // survives the case where Murmur's own window is frontmost at key press time
+    // (e.g. the Settings window is open), which would otherwise leave us with no
+    // paste target.
+    private var lastExternalApp: NSRunningApplication?
     private let settings: AppSettings
 
     // Engine selection: native whisper.cpp vs the optional Python sidecar.
@@ -38,10 +47,33 @@ final class DictationPipeline: ObservableObject {
         recorder.onLevel = { [weak self] level in
             self?.audioLevel = level
         }
+        // Track focus changes so we always know the last real (non Murmur) app.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil, queue: .main
+        ) { [weak self] note in
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+            if app.bundleIdentifier != Bundle.main.bundleIdentifier {
+                self?.lastExternalApp = app
+            }
+        }
+        // Seed it with whatever is frontmost right now.
+        if let front = NSWorkspace.shared.frontmostApplication,
+           front.bundleIdentifier != Bundle.main.bundleIdentifier {
+            lastExternalApp = front
+        }
     }
 
     func begin() {
-        guard state == .idle else { return }
+        // Remember who had focus so we can paste back into them. Ignore Murmur
+        // itself so opening our own window does not hijack the paste target.
+        let front = NSWorkspace.shared.frontmostApplication
+        if let front, front.bundleIdentifier != Bundle.main.bundleIdentifier {
+            targetApp = front
+        } else {
+            // Murmur is frontmost (its own window). Paste into the last real app.
+            targetApp = lastExternalApp
+        }
         do {
             try recorder.start()
             state = .recording
@@ -52,7 +84,6 @@ final class DictationPipeline: ObservableObject {
     }
 
     func end() {
-        guard state == .recording else { return }
         let samples = recorder.stop()
         audioLevel = 0
         state = .transcribing
@@ -82,7 +113,7 @@ final class DictationPipeline: ObservableObject {
             text = SnippetExpander(snippets: settings.snippets).expand(text)
 
             lastTranscript = text
-            AutoTyper.insert(text)
+            AutoTyper.insert(text, into: targetApp)
             state = .idle
         } catch {
             state = .error(error.localizedDescription)
