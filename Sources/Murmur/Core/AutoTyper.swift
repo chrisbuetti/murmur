@@ -4,7 +4,7 @@ import Carbon.HIToolbox
 
 // Inserts text into whatever app is currently focused. Strategy: paste via the
 // pasteboard (fast and reliable for any length), preserving and restoring the
-// user's existing clipboard.
+// user's existing clipboard as faithfully as we can (every item, every type).
 //
 // Getting the synthetic Cmd V right is subtle: the push to talk modifier (e.g.
 // Right Option) may still be physically or logically down when we post the paste,
@@ -23,11 +23,17 @@ enum AutoTyper {
     private static func pasteViaClipboard(_ text: String, into targetApp: NSRunningApplication?) {
         let pasteboard = NSPasteboard.general
 
-        // Save whatever the user already had on the clipboard.
-        let saved = pasteboard.pasteboardItems?.compactMap { item -> (NSPasteboard.PasteboardType, Data)? in
-            guard let type = item.types.first, let data = item.data(forType: type) else { return nil }
-            return (type, data)
-        }
+        // Snapshot the full clipboard: every item, and every representation type
+        // on each item (plain text plus RTF plus HTML, file URLs, images, and app
+        // specific types). Saving only the first type per item silently degrades
+        // rich content, so we capture them all and restore them all.
+        let saved: [[NSPasteboard.PasteboardType: Data]] = pasteboard.pasteboardItems?.map { item in
+            var reps: [NSPasteboard.PasteboardType: Data] = [:]
+            for type in item.types {
+                if let data = item.data(forType: type) { reps[type] = data }
+            }
+            return reps
+        } ?? []
 
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
@@ -39,16 +45,21 @@ enum AutoTyper {
         }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-            let front = NSWorkspace.shared.frontmostApplication
             pressCommandV()
 
             // Restore the previous clipboard after the paste has been consumed.
+            // Restore every item and every type we captured, not just the first,
+            // so rich content (RTF, HTML, files, images) survives a dictation.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                 pasteboard.clearContents()
-                if let saved, !saved.isEmpty {
+                let items = saved.compactMap { reps -> NSPasteboardItem? in
+                    guard !reps.isEmpty else { return nil }
                     let item = NSPasteboardItem()
-                    for (type, data) in saved { item.setData(data, forType: type) }
-                    pasteboard.writeObjects([item])
+                    for (type, data) in reps { item.setData(data, forType: type) }
+                    return item
+                }
+                if !items.isEmpty {
+                    pasteboard.writeObjects(items)
                 }
             }
         }

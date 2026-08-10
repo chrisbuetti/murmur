@@ -30,6 +30,21 @@ class Transcriber:
     def __init__(self, config: EngineConfig | None = None) -> None:
         self.config = config or EngineConfig.from_env()
 
+    def ready(self) -> bool:
+        """Return True only if the model can actually be loaded.
+
+        A liveness probe (the process is up) is not the same as being able to
+        transcribe. Missing faster-whisper, a bad model, or a failed first load
+        all leave the server running but useless. Touching the cached model here
+        forces that work and surfaces the failure so the client can fall back to
+        the native engine instead of getting a 500 mid dictation.
+        """
+        try:
+            _ = self._model
+            return True
+        except Exception:  # any load failure means not ready
+            return False
+
     @cached_property
     def _model(self) -> object:
         # Imported lazily so the package can be imported without the heavy dep

@@ -127,13 +127,31 @@ final class DictationPipeline: ObservableObject {
     private func transcribe(_ samples: [Float]) async throws -> String {
         if usesPythonEngine {
             let client = EngineClient(baseURL: URL(string: "http://127.0.0.1:8756")!)
-            if await client.health() {
-                return try await client.transcribe(samples: samples, language: settings.language)
+            if await client.ready() {
+                do {
+                    return try await client.transcribe(samples: samples, language: settings.language)
+                } catch {
+                    // The sidecar answered /health but failed the actual transcribe
+                    // (missing faster-whisper, bad model, first load crash, etc.).
+                    // A healthy liveness probe does not mean it can transcribe, so
+                    // fall back to native rather than leaving the user stuck.
+                    NSLog("Murmur: python engine transcribe failed, falling back to native: \(error)")
+                }
             }
-            // Sidecar not running: fall through to native so the user is not stuck.
+            // Sidecar not running or unusable: fall through to native.
         }
+        return try await nativeTranscribe(samples)
+    }
+
+    /// Runs the native whisper.cpp transcription off the main actor. WhisperService
+    /// shells out and blocks with waitUntilExit, so doing it on the main actor would
+    /// freeze the HUD, menu bar, and Settings for the whole duration. We hop to a
+    /// detached task and return the result back to the main actor caller.
+    private func nativeTranscribe(_ samples: [Float]) async throws -> String {
         let service = try nativeWhisper()
-        return try service.transcribe(samples)
+        return try await Task.detached(priority: .userInitiated) {
+            try service.transcribe(samples)
+        }.value
     }
 
     private func nativeWhisper() throws -> WhisperService {

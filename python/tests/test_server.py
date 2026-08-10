@@ -17,8 +17,12 @@ from murmur_engine.transcriber import TranscriptResult
 class StubTranscriber:
     """Deterministic transcriber for tests: reports how many samples it saw."""
 
-    def __init__(self, config: EngineConfig | None = None) -> None:
+    def __init__(self, config: EngineConfig | None = None, is_ready: bool = True) -> None:
         self.config = config or EngineConfig()
+        self._is_ready = is_ready
+
+    def ready(self) -> bool:
+        return self._is_ready
 
     def transcribe(self, samples: np.ndarray, language: str | None = None) -> TranscriptResult:
         return TranscriptResult(
@@ -63,3 +67,51 @@ def test_cleanup_endpoint() -> None:
     resp = client.post("/cleanup", json={"text": "um the the plan is uh ready ."})
     assert resp.status_code == 200
     assert resp.json()["text"] == "The plan is ready."
+
+
+def test_ready_when_model_loads() -> None:
+    app = create_app(EngineConfig())
+    app.state.transcriber = StubTranscriber(is_ready=True)
+    client = TestClient(app)
+    resp = client.get("/ready")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ready"
+
+
+def test_ready_returns_503_when_model_unavailable() -> None:
+    app = create_app(EngineConfig())
+    app.state.transcriber = StubTranscriber(is_ready=False)
+    client = TestClient(app)
+    resp = client.get("/ready")
+    assert resp.status_code == 503
+
+
+def test_transcribe_rejects_empty_body() -> None:
+    client = make_client()
+    resp = client.post(
+        "/transcribe?language=en&sample_rate=16000",
+        content=b"",
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert resp.status_code == 400
+
+
+def test_transcribe_rejects_misaligned_body() -> None:
+    client = make_client()
+    resp = client.post(
+        "/transcribe?language=en&sample_rate=16000",
+        content=b"abc",  # 3 bytes, not a multiple of 4
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert resp.status_code == 400
+
+
+def test_transcribe_rejects_bad_sample_rate() -> None:
+    client = make_client()
+    samples = np.zeros(16_000, dtype=np.float32)
+    resp = client.post(
+        "/transcribe?language=en&sample_rate=44100",
+        content=samples.tobytes(),
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert resp.status_code == 400

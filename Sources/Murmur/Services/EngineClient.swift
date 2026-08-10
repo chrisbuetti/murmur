@@ -24,6 +24,18 @@ struct EngineClient {
         return http.statusCode == 200
     }
 
+    /// Returns true only if the sidecar can actually transcribe (model loaded).
+    /// This is stricter than health: a running but unusable engine returns 503,
+    /// which lets the pipeline fall back to native instead of failing mid dictation.
+    func ready() async -> Bool {
+        var req = URLRequest(url: baseURL.appendingPathComponent("ready"))
+        // Model load can be slow on first call, so give it more room than health.
+        req.timeoutInterval = 30
+        guard let (_, resp) = try? await URLSession.shared.data(for: req),
+              let http = resp as? HTTPURLResponse else { return false }
+        return http.statusCode == 200
+    }
+
     /// Sends 16 kHz mono Float32 samples to the sidecar and gets back a transcript.
     /// Samples are sent as raw little endian Float32 bytes for efficiency.
     func transcribe(samples: [Float], language: String) async throws -> String {

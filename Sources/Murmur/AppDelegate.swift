@@ -48,6 +48,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // Opt in to secure coding for restorable state. Without this, macOS logs a
+    // warning on launch; returning true silences it and is the recommended modern
+    // behavior.
+    func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
+        true
+    }
+
     // Clicking the Dock icon (with no windows open) opens Settings, so the Dock
     // icon feels useful like a normal app rather than doing nothing.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

@@ -83,6 +83,15 @@ enum WhisperModel: String, CaseIterable, Codable, Identifiable {
         case .largeV3: return 3000
         }
     }
+
+    /// Minimum acceptable download size in bytes. Used to reject truncated files,
+    /// captive portal HTML, 404 bodies, and other junk that would otherwise be
+    /// saved as a valid looking model and then fail at transcription time. Set to
+    /// roughly half the expected size to allow for format variation while still
+    /// catching anything obviously wrong.
+    var minBytes: Int64 {
+        Int64(Double(approxMB) * 1_000_000 * 0.5)
+    }
 }
 
 struct Snippet: Codable, Identifiable, Equatable {

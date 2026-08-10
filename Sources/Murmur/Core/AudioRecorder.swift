@@ -15,8 +15,13 @@ final class AudioRecorder {
         interleaved: false
     )!
 
-    private(set) var samples: [Float] = []
     private(set) var isRecording = false
+
+    // The tap callback fires on a real-time audio thread while stop() reads from
+    // the caller thread. Guard all access to the sample buffer behind a serial
+    // queue so an in-flight callback cannot mutate the array while we snapshot it.
+    private var samples: [Float] = []
+    private let bufferQueue = DispatchQueue(label: "com.murmur.audiorecorder.buffer")
 
     /// Called on the main queue with a normalized 0...1 audio level, roughly ten
     /// times a second, so the recording HUD waveform can react to the voice.
@@ -47,7 +52,7 @@ final class AudioRecorder {
 
     func start() throws {
         guard !isRecording else { return }
-        samples.removeAll(keepingCapacity: true)
+        bufferQueue.sync { samples.removeAll(keepingCapacity: true) }
 
         let input = engine.inputNode
         let inputFormat = input.inputFormat(forBus: 0)
@@ -84,11 +89,14 @@ final class AudioRecorder {
 
     /// Stops recording and returns the captured 16 kHz mono samples.
     func stop() -> [Float] {
-        guard isRecording else { return samples }
+        guard isRecording else { return bufferQueue.sync { samples } }
         isRecording = false
+        // Remove the tap and stop the engine first so no new callbacks are
+        // scheduled, then drain the queue so any callback already in flight has
+        // finished writing before we snapshot.
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
-        return samples
+        return bufferQueue.sync { samples }
     }
 
     private func append(_ buffer: AVAudioPCMBuffer) {
@@ -114,12 +122,15 @@ final class AudioRecorder {
         }
         guard let ch = out.floatChannelData?[0] else { return }
         let count = Int(out.frameLength)
-        samples.append(contentsOf: UnsafeBufferPointer(start: ch, count: count))
+        let chunk = Array(UnsafeBufferPointer(start: ch, count: count))
+        bufferQueue.async { [weak self] in
+            self?.samples.append(contentsOf: chunk)
+        }
 
         // Compute an RMS level for the HUD waveform.
         if let onLevel, count > 0 {
             var sumSquares: Float = 0
-            for i in 0..<count { sumSquares += ch[i] * ch[i] }
+            for i in 0..<count { sumSquares += chunk[i] * chunk[i] }
             let rms = (sumSquares / Float(count)).squareRoot()
             // Map RMS to a lively 0...1 range (voice rarely hits 1.0 raw).
             let level = min(1, rms * 8)

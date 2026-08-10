@@ -318,7 +318,7 @@ The benchmark expects a folder of audio files, each with a sibling `.txt` refere
 
 - **Microphone.** Used only while you hold the hotkey. Audio is buffered in memory and discarded after transcription.
 - **Accessibility.** Required so Murmur can type into other apps. This is the same permission text expanders and clipboard tools use.
-- **No telemetry.** Murmur makes no network calls unless you explicitly choose the cloud cleanup option, in which case only the transcript text (never audio) goes to the provider you selected, using your own key.
+- **No telemetry.** After setup, Murmur makes no network calls unless you download a model (from Hugging Face), use a local Ollama server, or choose a cloud cleanup provider. With cloud cleanup, only the transcript text (never audio) goes to the provider you selected, using your own key.
 - **Keys stay local.** Cloud API keys live in the macOS Keychain.
 
 ---
