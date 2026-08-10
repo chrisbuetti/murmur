@@ -162,14 +162,31 @@ Full detail, including the reasoning behind the sidecar split, is in [ARCHITECTU
 
 Grab the latest **Murmur.dmg** from the [Releases page](https://github.com/chrisbuetti/murmur/releases/latest), open it, and drag Murmur to Applications.
 
-Because Murmur is not notarized (that needs a paid Apple Developer account), macOS Gatekeeper blocks it on first open. This is a one time step:
+#### Important: macOS will block it on first open (and how to fix it in 5 seconds)
 
-- **Right click** Murmur in Applications, choose **Open**, then **Open** again in the dialog. macOS remembers the choice after that.
-- Or clear the quarantine flag from Terminal:
+Murmur is a free, open source app, so it is **not notarized by Apple** (notarization requires a paid Apple Developer account, which this project does not have). Because of that, when anyone downloads Murmur, macOS shows a warning like **"Apple could not verify Murmur is free of malware"** and only offers **Move to Trash** or **Done**. This is normal for unsigned apps. It does not mean anything is wrong with Murmur, and you only have to clear it once.
 
-  ```bash
-  xattr -dr com.apple.quarantine /Applications/Murmur.app
-  ```
+**Easiest fix (recommended, works on every macOS version):** after dragging Murmur to Applications, open the **Terminal** app and paste this one line, then press Return:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Murmur.app
+```
+
+That removes the "downloaded from the internet" flag. Now open Murmur normally (double click) and it launches with no warning.
+
+<details>
+<summary>Prefer not to use Terminal? Use "Open Anyway" instead</summary>
+
+On recent macOS (Sequoia and later), the old "right click and choose Open" trick no longer appears on that first dialog. Do this instead:
+
+1. Double click Murmur so the warning appears, then click **Done** (not Move to Trash).
+2. Open **System Settings > Privacy & Security**.
+3. Scroll to the bottom. You will see a line that says **"Murmur was blocked to protect your Mac."** Click **Open Anyway** next to it.
+4. Confirm with **Open Anyway** again, and enter your password or Touch ID if asked.
+
+macOS remembers the choice, so you only do this once.
+
+</details>
 
 Prefer to build it yourself instead? Read on.
 
